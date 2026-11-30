@@ -191,8 +191,8 @@ describe("business and WebSite nodes (BR-A1)", () => {
 
   it("gives the business node its brand names, phone and address", () => {
     expect(business["@id"]).toBe("https://adamsrealtyga.com/#organization");
-    expect(business.alternateName).toEqual(["Adams Realty, Inc."]);
-    expect(business.alternateName).toEqual([business.legalName]);
+    expect(business.alternateName).toEqual(["Adams Realty, Inc.", "Adams Realty Royston"]);
+    expect(business.alternateName[0]).toBe(business.legalName);
     expect(business.name).toBe("Adams Realty");
     expect(business.legalName).toBe("Adams Realty, Inc.");
     expect(business.url).toBe("https://adamsrealtyga.com/");
@@ -214,7 +214,7 @@ describe("business and WebSite nodes (BR-A1)", () => {
       "@type": "WebSite",
       "@id": "https://adamsrealtyga.com/#website",
       name: "Adams Realty",
-      alternateName: "Adams Realty, Inc.",
+      alternateName: ["Adams Realty, Inc.", "Adams Realty Royston"],
       url: "https://adamsrealtyga.com/",
       publisher: { "@id": "https://adamsrealtyga.com/#organization" },
     });

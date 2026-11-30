@@ -94,7 +94,7 @@ export type WebSiteJsonLd = {
   "@type": "WebSite";
   "@id": string;
   name: string;
-  alternateName: string;
+  alternateName: readonly string[];
   url: string;
   publisher: { "@id": string };
 };
@@ -194,6 +194,9 @@ export function parseOfficeHours(hours: string | null): OpeningHours | null {
   return { dayOfWeek: DAY_NAMES.slice(from, to + 1), opens, closes };
 }
 
+/** Listed after the legal name in alternateName on both the #organization and #website nodes. */
+const ROYSTON_ALTERNATE_NAME = "Adams Realty Royston";
+
 export function organizationId(baseUrl: string): string {
   return `${trimSlash(baseUrl)}/#organization`;
 }
@@ -217,7 +220,7 @@ export function organizationJsonLd(
     "@type": "RealEstateAgent",
     "@id": organizationId(baseUrl),
     name: settings.name,
-    alternateName: [settings.legalName],
+    alternateName: [settings.legalName, ROYSTON_ALTERNATE_NAME],
     legalName: settings.legalName,
     url: `${trimSlash(baseUrl)}/`,
     // src/app/icon.svg, served at /icon.svg.
@@ -294,7 +297,7 @@ export function websiteJsonLd(
     "@type": "WebSite",
     "@id": websiteId(baseUrl),
     name: settings.name,
-    alternateName: settings.legalName,
+    alternateName: [settings.legalName, ROYSTON_ALTERNATE_NAME],
     url: `${trimSlash(baseUrl)}/`,
     publisher: { "@id": organizationId(baseUrl) },
   };
