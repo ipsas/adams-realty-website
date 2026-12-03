@@ -100,14 +100,64 @@ describe("organizationJsonLd", () => {
   });
 
   it("serves the firm's counties, and omits areaServed when there are none", () => {
-    expect(json.areaServed).toHaveLength(site.market.counties.length);
-    expect(json.areaServed).toHaveLength(7);
+    expect(json.areaServed).toHaveLength(site.market.counties.length + 8);
+    expect(json.areaServed).toHaveLength(15);
     expect(json.areaServed?.[0]).toEqual({
       "@type": "AdministrativeArea",
       name: "Hall County, Georgia",
     });
     const none = organizationJsonLd(base, { ...site, market: { ...site.market, counties: [] } });
     expect("areaServed" in none).toBe(false);
+  });
+
+  const corridor = [
+    "Gainesville, Georgia",
+    "Oakwood, Georgia",
+    "Flowery Branch, Georgia",
+    "Buford, Georgia",
+    "Dacula, Georgia",
+    "Braselton, Georgia",
+    "Sugar Hill, Georgia",
+    "Hoschton, Georgia",
+  ];
+
+  it("lists Hall County, then the corridor cities, then the other counties (B5)", () => {
+    expect(json.areaServed).toHaveLength(15);
+    expect(json.areaServed?.[0]).toEqual({
+      "@type": "AdministrativeArea",
+      name: "Hall County, Georgia",
+    });
+    expect(json.areaServed?.slice(1, 9)).toEqual(
+      corridor.map((name) => ({ "@type": "City", name })),
+    );
+    expect(json.areaServed?.slice(9)).toEqual(
+      [
+        "Gwinnett County, Georgia",
+        "Jackson County, Georgia",
+        "Franklin County, Georgia",
+        "Hart County, Georgia",
+        "Madison County, Georgia",
+        "Stephens County, Georgia",
+      ].map((name) => ({ "@type": "AdministrativeArea", name })),
+    );
+  });
+
+  it("puts Hall County first wherever it is listed, and the cities first without it (B5)", () => {
+    const names = (counties: string[]) =>
+      organizationJsonLd(base, { ...site, market: { ...site.market, counties } }).areaServed?.map(
+        (a) => a.name,
+      );
+    expect(names(["Franklin", "Hall", "Hart"])).toEqual([
+      "Hall County, Georgia",
+      ...corridor,
+      "Franklin County, Georgia",
+      "Hart County, Georgia",
+    ]);
+    expect(names(["Franklin", "Hart"])).toEqual([
+      ...corridor,
+      "Franklin County, Georgia",
+      "Hart County, Georgia",
+    ]);
   });
 
   it("references the broker's agent Person as the employee", () => {
@@ -197,7 +247,7 @@ describe("business and WebSite nodes (BR-A1)", () => {
 
   it("gives the business node its brand names, phone and address", () => {
     expect(business["@id"]).toBe("https://adamsrealtyga.com/#organization");
-    expect(business.alternateName).toEqual(["Adams Realty, Inc.", "Adams Realty Royston"]);
+    expect(business.alternateName).toEqual(["Adams Realty, Inc."]);
     expect(business.alternateName[0]).toBe(business.legalName);
     expect(business.name).toBe("Adams Realty");
     expect(business.legalName).toBe("Adams Realty, Inc.");
@@ -220,7 +270,7 @@ describe("business and WebSite nodes (BR-A1)", () => {
       "@type": "WebSite",
       "@id": "https://adamsrealtyga.com/#website",
       name: "Adams Realty",
-      alternateName: ["Adams Realty, Inc.", "Adams Realty Royston"],
+      alternateName: ["Adams Realty, Inc."],
       url: "https://adamsrealtyga.com/",
       publisher: { "@id": "https://adamsrealtyga.com/#organization" },
     });
@@ -233,6 +283,16 @@ describe("business and WebSite nodes (BR-A1)", () => {
       "url",
       "publisher",
     ]);
+  });
+
+  it("gives both nodes only the legal name as alternateName, with no Royston name (B5)", () => {
+    expect(business.alternateName).toEqual(["Adams Realty, Inc."]);
+    expect(website.alternateName).toEqual(["Adams Realty, Inc."]);
+    expect(business.alternateName).toEqual([business.legalName]);
+    expect(website.alternateName).toEqual([business.legalName]);
+    expect(serializeJsonLd(business)).not.toContain("Adams Realty Royston");
+    expect(serializeJsonLd(website)).not.toContain("Adams Realty Royston");
+    expect("areaServed" in website).toBe(false);
   });
 
   it("gives the homepage graph unique @ids, with the website published by the organization", () => {

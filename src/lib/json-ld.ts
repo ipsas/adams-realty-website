@@ -58,6 +58,8 @@ export type PropertyValue = { "@type": "PropertyValue"; propertyID: string; valu
 
 export type AdministrativeArea = { "@type": "AdministrativeArea"; name: string };
 
+export type City = { "@type": "City"; name: string };
+
 export type RealEstateAgentJsonLd = {
   "@context": "https://schema.org";
   "@type": "RealEstateAgent";
@@ -73,7 +75,7 @@ export type RealEstateAgentJsonLd = {
   address: PostalAddress;
   openingHoursSpecification?: OpeningHoursSpecification[];
   identifier?: PropertyValue;
-  areaServed?: AdministrativeArea[];
+  areaServed?: (AdministrativeArea | City)[];
   employee: { "@id": string };
 };
 
@@ -256,8 +258,40 @@ export function parseOfficeHours(hours: string | null): OpeningHours | null {
   return { dayOfWeek: DAY_NAMES.slice(from, to + 1), opens, closes };
 }
 
-/** Listed after the legal name in alternateName on both the #organization and #website nodes. */
-const ROYSTON_ALTERNATE_NAME = "Adams Realty Royston";
+/** The county the corridor cities follow in the #organization node's areaServed. */
+const CORRIDOR_COUNTY = "Hall";
+
+/** Corridor cities listed in areaServed, in this order, right after Hall County. */
+const CORRIDOR_CITIES = [
+  "Gainesville",
+  "Oakwood",
+  "Flowery Branch",
+  "Buford",
+  "Dacula",
+  "Braselton",
+  "Sugar Hill",
+  "Hoschton",
+] as const;
+
+/**
+ * Hall County (when served), then the corridor cities, then the other counties in their given
+ * order. The caller omits areaServed, cities included, when there are no counties.
+ */
+function areaServed(market: FirmSettings["market"]): (AdministrativeArea | City)[] {
+  const county = (name: string): AdministrativeArea => ({
+    "@type": "AdministrativeArea",
+    name: `${name} County, ${market.stateName}`,
+  });
+  const cities = CORRIDOR_CITIES.map((name): City => ({
+    "@type": "City",
+    name: `${name}, ${market.stateName}`,
+  }));
+  return [
+    ...(market.counties.includes(CORRIDOR_COUNTY) ? [county(CORRIDOR_COUNTY)] : []),
+    ...cities,
+    ...market.counties.filter((c) => c !== CORRIDOR_COUNTY).map((c) => county(c)),
+  ];
+}
 
 export function organizationId(baseUrl: string): string {
   return `${trimSlash(baseUrl)}/#organization`;
@@ -282,7 +316,7 @@ export function organizationJsonLd(
     "@type": "RealEstateAgent",
     "@id": organizationId(baseUrl),
     name: settings.name,
-    alternateName: [settings.legalName, ROYSTON_ALTERNATE_NAME],
+    alternateName: [settings.legalName],
     legalName: settings.legalName,
     url: `${trimSlash(baseUrl)}/`,
     // src/app/icon.svg, served at /icon.svg.
@@ -319,14 +353,7 @@ export function organizationJsonLd(
           },
         }
       : {}),
-    ...(market.counties.length > 0
-      ? {
-          areaServed: market.counties.map((c) => ({
-            "@type": "AdministrativeArea" as const,
-            name: `${c} County, ${market.stateName}`,
-          })),
-        }
-      : {}),
+    ...(market.counties.length > 0 ? { areaServed: areaServed(market) } : {}),
     employee: { "@id": agentId(baseUrl, settings.broker.slug) },
   };
 }
@@ -359,7 +386,7 @@ export function websiteJsonLd(
     "@type": "WebSite",
     "@id": websiteId(baseUrl),
     name: settings.name,
-    alternateName: [settings.legalName, ROYSTON_ALTERNATE_NAME],
+    alternateName: [settings.legalName],
     url: `${trimSlash(baseUrl)}/`,
     publisher: { "@id": organizationId(baseUrl) },
   };
