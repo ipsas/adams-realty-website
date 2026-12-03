@@ -9,6 +9,7 @@
  * Left out (no provided facts, or no data on every page): geo, sameAs, priceRange, ratings/reviews.
  */
 import { telHref } from "@/components/content/contact";
+import { type Area, areaHref } from "@/config/areas";
 import { site } from "@/config/site";
 import { OG_DEFAULT_IMAGE } from "@/lib/og";
 
@@ -122,6 +123,67 @@ export type AgentsCollectionJsonLd = {
         "@type": "ItemList";
         numberOfItems: number;
         itemListElement: ListItemRef[];
+      };
+    },
+    { "@type": "BreadcrumbList"; "@id": string; itemListElement: BreadcrumbItem[] },
+  ];
+};
+
+/** The settings the /sell page and its JSON-LD read; `site` satisfies it. */
+export type SellPageSettings = Pick<FirmSettings, "name"> & {
+  market: { focus: { city: string; lake: string } };
+};
+
+/** The /sell page title, shared by its metadata and its WebPage name. */
+export function sellPageTitle(settings: SellPageSettings = site): string {
+  return `Sell your home near ${settings.market.focus.city}`;
+}
+
+export type SellPageJsonLd = {
+  "@context": "https://schema.org";
+  "@graph": [
+    {
+      "@type": "WebPage";
+      "@id": string;
+      url: string;
+      name: string;
+      isPartOf: { "@id": string };
+      about: { "@id": string };
+      breadcrumb: { "@id": string };
+    },
+    { "@type": "BreadcrumbList"; "@id": string; itemListElement: BreadcrumbItem[] },
+    {
+      "@type": "Service";
+      "@id": string;
+      name: string;
+      serviceType: string;
+      description: string;
+      provider: { "@id": string };
+      offers: { "@type": "Offer"; name: string; price: string; priceCurrency: string };
+    },
+  ];
+};
+
+/** The /areas hub title, shared by its metadata, its CollectionPage name and its breadcrumb. */
+export const AREAS_PAGE_TITLE = "Area guides";
+
+export type ListItemLink = { "@type": "ListItem"; position: number; url: string; name: string };
+
+export type AreasCollectionJsonLd = {
+  "@context": "https://schema.org";
+  "@graph": [
+    {
+      "@type": "CollectionPage";
+      "@id": string;
+      url: string;
+      name: string;
+      isPartOf: { "@id": string };
+      publisher: { "@id": string };
+      breadcrumb: { "@id": string };
+      mainEntity: {
+        "@type": "ItemList";
+        numberOfItems: number;
+        itemListElement: ListItemLink[];
       };
     },
     { "@type": "BreadcrumbList"; "@id": string; itemListElement: BreadcrumbItem[] },
@@ -343,6 +405,97 @@ export function agentsCollectionJsonLd(
         itemListElement: [
           { "@type": "ListItem", position: 1, name: settings.name, item: base },
           { "@type": "ListItem", position: 2, name: AGENTS_PAGE_TITLE, item: url },
+        ],
+      },
+    ],
+  };
+}
+
+/**
+ * /sell as a WebPage about the firm, its breadcrumbs, and the firm's selling Service with its
+ * free valuation Offer. The description is the hero paragraph's text; only facts the page shows
+ * (no area served, hours, sameAs or ratings).
+ */
+export function sellPageJsonLd(baseUrl: string, settings: SellPageSettings = site): SellPageJsonLd {
+  const base = trimSlash(baseUrl);
+  const url = `${base}/sell`;
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebPage",
+        "@id": `${url}#webpage`,
+        url,
+        name: sellPageTitle(settings),
+        isPartOf: { "@id": websiteId(baseUrl) },
+        about: { "@id": organizationId(baseUrl) },
+        breadcrumb: { "@id": `${url}#breadcrumb` },
+      },
+      {
+        "@type": "BreadcrumbList",
+        "@id": `${url}#breadcrumb`,
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: settings.name, item: base },
+          { "@type": "ListItem", position: 2, name: "Sell", item: url },
+        ],
+      },
+      {
+        "@type": "Service",
+        "@id": `${url}#service`,
+        name: "Sell with Adams",
+        serviceType: "Real estate listing and selling",
+        description: `Houses in town, homes on ${settings.market.focus.lake}, acreage, farms and commercial property — with one local point of contact from list to close. Start with a free, no-obligation valuation.`,
+        provider: { "@id": organizationId(baseUrl) },
+        offers: {
+          "@type": "Offer",
+          name: "Free, no-obligation valuation",
+          price: "0",
+          priceCurrency: "USD",
+        },
+      },
+    ],
+  };
+}
+
+/**
+ * The /areas hub as a CollectionPage whose ItemList links each guide (in the order the page shows
+ * them), plus its breadcrumbs. Only each guide's URL and name: no live counts, prices or dates.
+ */
+export function areasCollectionJsonLd(
+  guides: readonly Pick<Area, "slug" | "name">[],
+  baseUrl: string,
+  settings: Pick<FirmSettings, "name"> = site,
+): AreasCollectionJsonLd {
+  const base = trimSlash(baseUrl);
+  const url = `${base}/areas`;
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "CollectionPage",
+        "@id": `${url}#webpage`,
+        url,
+        name: AREAS_PAGE_TITLE,
+        isPartOf: { "@id": websiteId(baseUrl) },
+        publisher: { "@id": organizationId(baseUrl) },
+        breadcrumb: { "@id": `${url}#breadcrumb` },
+        mainEntity: {
+          "@type": "ItemList",
+          numberOfItems: guides.length,
+          itemListElement: guides.map((g, i) => ({
+            "@type": "ListItem",
+            position: i + 1,
+            url: absolute(baseUrl, areaHref(g)),
+            name: g.name,
+          })),
+        },
+      },
+      {
+        "@type": "BreadcrumbList",
+        "@id": `${url}#breadcrumb`,
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: settings.name, item: base },
+          { "@type": "ListItem", position: 2, name: AREAS_PAGE_TITLE, item: url },
         ],
       },
     ],

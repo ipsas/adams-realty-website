@@ -11,7 +11,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = env.NEXT_PUBLIC_SITE_URL;
   const firmPages: MetadataRoute.Sitemap = [
     { url: base, changeFrequency: "daily", priority: 1 },
-    { url: `${base}/sell`, changeFrequency: "monthly", priority: 0.6 },
+    // The date /sell's markup (its JSON-LD) last changed.
+    { url: `${base}/sell`, lastModified: "2026-12-03", changeFrequency: "monthly", priority: 0.6 },
     { url: `${base}/about`, changeFrequency: "monthly", priority: 0.5 },
     { url: `${base}/contact`, changeFrequency: "yearly", priority: 0.5 },
     ...["fair-housing", "accessibility", "listing-corrections", "privacy", "terms"].map((page) => ({

@@ -1,14 +1,20 @@
 import { describe, expect, it } from "vitest";
+import { areas } from "@/config/areas";
 import { site } from "@/config/site";
+import { emptyStats, groupByRegion } from "@/lib/areas/stats";
 import {
   AGENTS_PAGE_TITLE,
+  AREAS_PAGE_TITLE,
   type AgentProfile,
   agentId,
   agentJsonLd,
   agentsCollectionJsonLd,
+  areasCollectionJsonLd,
   organizationId,
   organizationJsonLd,
   parseOfficeHours,
+  sellPageJsonLd,
+  sellPageTitle,
   serializeJsonLd,
   websiteId,
   websiteJsonLd,
@@ -426,5 +432,206 @@ describe("agentJsonLd", () => {
 
   it("emits the office phone for agents who take calls at the office", () => {
     expect(agentJsonLd({ ...andrea, phone: site.phone }, base).telephone).toBe("+17062460053");
+  });
+});
+
+describe("sellPageJsonLd (C11-A1)", () => {
+  const json = sellPageJsonLd(base);
+  const [page, crumbs, service] = json["@graph"];
+  const url = `${base}/sell`;
+  const HERO =
+    "Houses in town, homes on Lake Lanier, acreage, farms and commercial property — with one local point of contact from list to close. Start with a free, no-obligation valuation.";
+
+  it("emits one graph of exactly the WebPage, its breadcrumbs and the Service", () => {
+    expect(json["@context"]).toBe("https://schema.org");
+    expect(json["@graph"]).toHaveLength(3);
+    expect(json["@graph"].map((n) => n["@type"])).toEqual(["WebPage", "BreadcrumbList", "Service"]);
+    expect(json["@graph"].map((n) => n["@id"])).toEqual([
+      `${url}#webpage`,
+      `${url}#breadcrumb`,
+      `${url}#service`,
+    ]);
+  });
+
+  it("names the page with its metadata title and points at the website, firm and breadcrumbs", () => {
+    expect(page).toEqual({
+      "@type": "WebPage",
+      "@id": `${url}#webpage`,
+      url,
+      name: sellPageTitle(),
+      isPartOf: { "@id": websiteId(base) },
+      about: { "@id": organizationId(base) },
+      breadcrumb: { "@id": crumbs["@id"] },
+    });
+    expect(page.name).toBe(`Sell your home near ${site.market.focus.city}`);
+  });
+
+  it("has a two-step breadcrumb from the home page, like /agents", () => {
+    expect(crumbs).toEqual({
+      "@type": "BreadcrumbList",
+      "@id": `${url}#breadcrumb`,
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: site.name, item: base },
+        { "@type": "ListItem", position: 2, name: "Sell", item: url },
+      ],
+    });
+  });
+
+  it("describes the selling Service with the hero text, provided by the firm, with a free valuation", () => {
+    expect(service).toEqual({
+      "@type": "Service",
+      "@id": `${url}#service`,
+      name: "Sell with Adams",
+      serviceType: "Real estate listing and selling",
+      description: HERO,
+      provider: { "@id": organizationId(base) },
+      offers: {
+        "@type": "Offer",
+        name: "Free, no-obligation valuation",
+        price: "0",
+        priceCurrency: "USD",
+      },
+    });
+    expect(service.description).toContain("—");
+  });
+
+  it("follows the focus lake and city in settings", () => {
+    const other = sellPageJsonLd(base, {
+      ...site,
+      market: { ...site.market, focus: { city: "Toccoa", lake: "Lake Hartwell" } },
+    });
+    expect(other["@graph"][0].name).toBe("Sell your home near Toccoa");
+    expect(other["@graph"][2].description).toBe(HERO.replace("Lake Lanier", "Lake Hartwell"));
+  });
+
+  it("leaves out area served, hours, sameAs and ratings, and has no duplicate @ids", () => {
+    const out = serializeJsonLd(json);
+    for (const key of ["areaServed", "openingHours", "sameAs", "aggregateRating", "review"]) {
+      expect(out, key).not.toContain(key);
+    }
+    const ids = json["@graph"].map((n) => n["@id"]);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(JSON.parse(out)).toEqual(json);
+  });
+
+  it("gives the same output for a trailing-slash base", () => {
+    expect(sellPageJsonLd(`${base}/`)).toEqual(json);
+  });
+});
+
+describe("areasCollectionJsonLd (C11-A2)", () => {
+  const guides = [
+    { slug: "royston", name: "Royston" },
+    { slug: "lake-hartwell", name: "Lake Hartwell" },
+    { slug: "toccoa", name: "Toccoa" },
+  ];
+  const json = areasCollectionJsonLd(guides, base);
+  const [page, crumbs] = json["@graph"];
+  const url = `${base}/areas`;
+
+  /** Every key in a JSON value, at any depth. */
+  const keysOf = (v: unknown): string[] =>
+    Array.isArray(v)
+      ? v.flatMap(keysOf)
+      : v && typeof v === "object"
+        ? Object.entries(v).flatMap(([k, x]) => [k, ...keysOf(x)])
+        : [];
+
+  it("emits one graph with the CollectionPage and its breadcrumbs", () => {
+    expect(json["@context"]).toBe("https://schema.org");
+    expect(json["@graph"].map((n) => n["@type"])).toEqual(["CollectionPage", "BreadcrumbList"]);
+  });
+
+  it("gives the page its @ids and points at the firm and website", () => {
+    expect(page["@id"]).toBe(`${url}#webpage`);
+    expect(page.url).toBe(url);
+    expect(page.name).toBe(AREAS_PAGE_TITLE);
+    expect(page.name).toBe("Area guides");
+    expect(page.isPartOf).toEqual({ "@id": websiteId(base) });
+    expect(page.publisher).toEqual({ "@id": organizationId(base) });
+    expect(page.breadcrumb).toEqual({ "@id": `${url}#breadcrumb` });
+    expect(page.breadcrumb["@id"]).toBe(crumbs["@id"]);
+  });
+
+  it("lists each guide's absolute URL and name, in input order, numbered from 1", () => {
+    expect(page.mainEntity["@type"]).toBe("ItemList");
+    expect(page.mainEntity.numberOfItems).toBe(guides.length);
+    expect(page.mainEntity.itemListElement).toEqual([
+      { "@type": "ListItem", position: 1, url: `${base}/areas/royston`, name: "Royston" },
+      {
+        "@type": "ListItem",
+        position: 2,
+        url: `${base}/areas/lake-hartwell`,
+        name: "Lake Hartwell",
+      },
+      { "@type": "ListItem", position: 3, url: `${base}/areas/toccoa`, name: "Toccoa" },
+    ]);
+    for (const item of page.mainEntity.itemListElement) {
+      expect(item.url).toMatch(/^https:\/\/www\.example\.com\/areas\/[a-z0-9-]+$/);
+    }
+  });
+
+  it("has a two-step breadcrumb from the home page, like /agents", () => {
+    expect(crumbs).toEqual({
+      "@type": "BreadcrumbList",
+      "@id": `${url}#breadcrumb`,
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: site.name, item: base },
+        { "@type": "ListItem", position: 2, name: "Area guides", item: url },
+      ],
+    });
+  });
+
+  it("carries no live counts, prices, stats or dates, even when given whole summaries' areas", () => {
+    const withStats = guides.map((g) => ({
+      ...g,
+      updated: "2026-11-02",
+      stats: { ...emptyStats(), forSale: 12, medianListPrice: 350000 },
+    }));
+    const out = areasCollectionJsonLd(withStats, base);
+    expect(out).toEqual(json);
+    const keys = keysOf(out);
+    expect(keys.filter((k) => /price|count|sale|stat|date|updated|offer/i.test(k))).toEqual([]);
+    expect(serializeJsonLd(out)).not.toMatch(/350000|2026-11-02/);
+  });
+
+  it("has no sameAs and no duplicate @ids, and round-trips", () => {
+    const out = serializeJsonLd(json);
+    expect(out).not.toContain("sameAs");
+    const ids = json["@graph"].map((n) => n["@id"]);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(JSON.parse(out)).toEqual(json);
+  });
+
+  it("handles an empty guide list", () => {
+    expect(areasCollectionJsonLd([], base)["@graph"][0].mainEntity).toEqual({
+      "@type": "ItemList",
+      numberOfItems: 0,
+      itemListElement: [],
+    });
+  });
+
+  it("gives the same output for a trailing-slash base", () => {
+    expect(areasCollectionJsonLd(guides, `${base}/`)).toEqual(json);
+  });
+
+  it("lists all 21 guides of the real config, as the page's region view orders them", () => {
+    // What /areas passes: groupByRegion over the summaries, flattened to area order.
+    const shown = groupByRegion(areas.map((area) => ({ area, stats: emptyStats() }))).flatMap(
+      ({ items }) => items.map(({ area }) => ({ slug: area.slug, name: area.name })),
+    );
+    expect(shown).toHaveLength(21);
+    expect(new Set(shown.map((g) => g.slug))).toEqual(new Set(areas.map((a) => a.slug)));
+    const list = areasCollectionJsonLd(shown, base)["@graph"][0].mainEntity;
+    expect(list.numberOfItems).toBe(21);
+    expect(list.itemListElement).toHaveLength(21);
+    expect(list.itemListElement.map((i) => i.position)).toEqual(
+      Array.from({ length: 21 }, (_, i) => i + 1),
+    );
+    expect(list.itemListElement.map((i) => i.url)).toEqual(
+      shown.map((g) => `${base}/areas/${g.slug}`),
+    );
+    expect(list.itemListElement.map((i) => i.name)).toEqual(shown.map((g) => g.name));
+    expect(areasCollectionJsonLd(areas, base)["@graph"][0].mainEntity.numberOfItems).toBe(21);
   });
 });

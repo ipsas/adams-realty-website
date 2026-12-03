@@ -1,13 +1,15 @@
 import { Camera, ChartNoAxesCombined, Handshake, Megaphone } from "lucide-react";
 import type { Metadata } from "next";
+import { SellJsonLd } from "@/components/seo/json-ld";
 import { ValuationForm } from "@/components/sell/valuation-form";
 import { Photo } from "@/components/ui/photo";
 import { Container } from "@/components/ui/section";
 import { site } from "@/config/site";
+import { sellPageTitle } from "@/lib/json-ld";
 import { pageOpenGraph } from "@/lib/og";
 
 export const metadata: Metadata = {
-  title: `Sell your home near ${site.market.focus.city}`,
+  title: sellPageTitle(),
   description: `Selling a home, land, farm or lake property around ${site.market.focus.city}? Start with a free, no-obligation valuation from a local ${site.name} agent.`,
   alternates: { canonical: "/sell" },
   openGraph: pageOpenGraph("/sell"),
@@ -42,6 +44,7 @@ const STEPS = [
 export default function SellPage() {
   return (
     <>
+      <SellJsonLd />
       <section className="relative isolate overflow-hidden bg-brand-900">
         <Photo
           src={IMAGE}

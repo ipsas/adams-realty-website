@@ -58,11 +58,16 @@ describe("/areas/sitemap.xml dates each guide by the later of its copy and its l
   });
   const base = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
   const DAY = 24 * 60 * 60 * 1000;
+  /** AREAS_HUB_UPDATED in the areas sitemap: the hub's lastmod is never earlier. */
+  const HUB_MARKUP_UPDATED = "2026-12-03";
 
   it("takes the later of copy and listing dates, and the latest guide for /areas", async () => {
     vi.stubEnv("DEMO_DATA_MODE", "off");
     const [fresh, stale] = areaConfig;
-    const latestCopy = Math.max(...areaConfig.map((a) => Date.parse(a.updated)));
+    const latestCopy = Math.max(
+      Date.parse(HUB_MARKUP_UPDATED),
+      ...areaConfig.map((a) => Date.parse(a.updated)),
+    );
     // Listings changed after every copy date in one area, and before its copy date in another.
     const freshDate = new Date(latestCopy + DAY);
     const staleDate = new Date(Date.parse(stale.updated) - 365 * DAY);
@@ -91,6 +96,39 @@ describe("/areas/sitemap.xml dates each guide by the later of its copy and its l
         changeFrequency: "daily",
         priority: 0.7,
       });
+    }
+  });
+
+  it("dates /areas no earlier than its markup change, leaving each guide's own date", async () => {
+    vi.stubEnv("DEMO_DATA_MODE", "off");
+    // Every guide dated before the hub's markup change (fixed, so later copy bumps can't break this).
+    const older = "2026-11-01";
+    getCachedAreaSummaries.mockResolvedValue(
+      areaConfig.map((area) => ({
+        area: { ...area, updated: older },
+        stats: { ...emptyStats(), lastUpdated: null },
+      })),
+    );
+    const entries = await areas.default();
+    const byPath = new Map(entries.map((e) => [new URL(e.url).pathname, e]));
+    expect(byPath.get("/areas")?.lastModified).toBe(HUB_MARKUP_UPDATED);
+    for (const a of areaConfig) {
+      expect(byPath.get(`/areas/${a.slug}`)?.lastModified, a.slug).toBe(older);
+    }
+  });
+});
+
+describe("/sitemap.xml dates /sell by its markup change, and no other firm page", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("gives /sell its lastmod and leaves the other firm pages undated", async () => {
+    // Demo mode returns just the firm pages, without the database.
+    vi.stubEnv("DEMO_DATA_MODE", "on");
+    const entries = await root.default();
+    const byPath = new Map(entries.map((e) => [new URL(e.url).pathname, e]));
+    expect(byPath.get("/sell")?.lastModified).toBe("2026-12-03");
+    for (const [path, e] of byPath) {
+      if (path !== "/sell") expect(e.lastModified, path).toBeUndefined();
     }
   });
 });

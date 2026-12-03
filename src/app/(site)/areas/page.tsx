@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AreaCard, AreaFeatureCard } from "@/components/areas/area-card";
 import { AreaSortNav } from "@/components/areas/area-sort-nav";
+import { AreasCollectionJsonLd } from "@/components/seo/json-ld";
 import { LinkButton } from "@/components/ui/button";
 import { Container } from "@/components/ui/section";
 import { areas } from "@/config/areas";
@@ -16,11 +17,12 @@ import {
   type AreaSummary,
 } from "@/lib/areas/stats";
 import { formatNumber } from "@/lib/format";
+import { AREAS_PAGE_TITLE } from "@/lib/json-ld";
 import { getCachedAreaSummaries } from "@/lib/listings/cached";
 import { pageOpenGraph } from "@/lib/og";
 
 export const metadata: Metadata = {
-  title: "Area guides",
+  title: AREAS_PAGE_TITLE,
   description: `Guides to ${areas.length} towns and lakes around Gainesville and Northeast Georgia: median prices, days on market, recent sales, and the parks and landmarks of each.`,
   alternates: { canonical: "/areas" },
   openGraph: pageOpenGraph("/areas"),
@@ -37,6 +39,12 @@ export default async function AreasPage(props: PageProps<"/areas">) {
 
   return (
     <>
+      {/* The guides in the default (region) view's order, whatever ?sort= shows. */}
+      <AreasCollectionJsonLd
+        areas={groupByRegion(summaries).flatMap(({ items }) =>
+          items.map(({ area }) => ({ slug: area.slug, name: area.name })),
+        )}
+      />
       <header className="border-b border-line bg-sunken/60">
         <Container className="grid grid-cols-1 items-end gap-10 py-14 sm:py-20 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:gap-20">
           <div className="min-w-0">

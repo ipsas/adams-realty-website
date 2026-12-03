@@ -3,7 +3,9 @@ import {
   type AgentProfile,
   agentJsonLd,
   agentsCollectionJsonLd,
+  areasCollectionJsonLd,
   organizationJsonLd,
+  sellPageJsonLd,
   serializeJsonLd,
   websiteJsonLd,
 } from "@/lib/json-ld";
@@ -35,4 +37,18 @@ export function AgentJsonLd({ agent }: { agent: AgentProfile }) {
 /** The agents index as a schema.org CollectionPage listing the agents' Person @ids (/agents). */
 export function AgentsCollectionJsonLd({ agents }: { agents: readonly { slug: string }[] }) {
   return <JsonLd data={agentsCollectionJsonLd(agents, env.NEXT_PUBLIC_SITE_URL)} />;
+}
+
+/** /sell as a schema.org WebPage with its breadcrumbs and the firm's selling Service (/sell). */
+export function SellJsonLd() {
+  return <JsonLd data={sellPageJsonLd(env.NEXT_PUBLIC_SITE_URL)} />;
+}
+
+/** The area guides hub as a schema.org CollectionPage listing each guide's URL and name (/areas). */
+export function AreasCollectionJsonLd({
+  areas,
+}: {
+  areas: readonly { slug: string; name: string }[];
+}) {
+  return <JsonLd data={areasCollectionJsonLd(areas, env.NEXT_PUBLIC_SITE_URL)} />;
 }
