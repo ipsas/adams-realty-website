@@ -1,7 +1,6 @@
 "use client";
 
 import { ArrowLeft, BellPlus, Check, List, Map as MapIcon, SearchX } from "lucide-react";
-import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -45,6 +44,7 @@ import { listingSlugOf, placeKey, readPlace, writePlace } from "@/lib/search/res
 import type { NearbyTown } from "@/lib/search/place";
 import type { MapPin } from "@/lib/search/service";
 import { FilterBar } from "./filter-bar";
+import { LazySearchMap } from "./lazy-search-map";
 import { Pagination, StepPagination } from "./pagination";
 import { SaveSearchButton, useSaveSearch, type SaveSearchState } from "./save-search-button";
 import { buildSearchHref, currentView, useSearchNav } from "./use-search-nav";
@@ -66,12 +66,6 @@ export type EmptyHelp = {
    */
   elsewhere?: { mode: SearchMode; count: number }[];
 };
-
-// MapLibre touches `window` at import time, so the map only renders on the client.
-const SearchMap = dynamic(() => import("./search-map"), {
-  ssr: false,
-  loading: () => <div className="size-full animate-pulse bg-sunken" />,
-});
 
 export function SearchView({
   criteria,
@@ -328,7 +322,7 @@ export function SearchView({
           )}
         >
           <div className="relative min-h-0 flex-1">
-            <SearchMap
+            <LazySearchMap
               pins={pins}
               bounds={criteria.bounds}
               placeBounds={emptyHelp?.placeBounds ?? undefined}
