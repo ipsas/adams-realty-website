@@ -8,6 +8,7 @@ import { DEMO_ROBOTS_HEADER, demoDataMode, isDemoContentPath } from "@/lib/demo-
 import { env } from "@/lib/env";
 import { guardListingData, type GuardDeps } from "@/lib/listing-guard";
 import { parseGoneSlug } from "@/lib/listings/gone-slug";
+import { GONE_TOKEN_HEADER, GONE_VIEW_PATH, validGoneToken } from "@/lib/listings/gone-token";
 import { isListingGone } from "@/lib/listings/queries";
 import { GATED_HEADERS, previewGate, previewPassword } from "@/lib/preview-gate";
 import { hitRateLimits } from "@/lib/rate-limit-db";
@@ -27,8 +28,11 @@ import { hitRateLimits } from "@/lib/rate-limit-db";
  *   addresses and DNS-verified Google/Bing crawlers aren't limited. If the
  *   database can't be reached the request goes through: the limiter must
  *   never take the site down.
- * - Gone listings: a /homes/<slug> with no page to show (`isListingGone`) gets a 410 and
- *   /listing-gone, which is a 404 to anyone asking for it directly.
+ * - Gone listings: a /homes/<slug> with no page to show (`isListingGone`) is rewritten to
+ *   /listing-gone/<slug>, a route handler that answers 410 with the page at
+ *   /listing-gone-view/<slug> (the 410 can't be the rewrite's own: Vercel turns that into its
+ *   platform error page). Both are a 404 to anyone asking for them directly; the handler's
+ *   fetch of the page carries a token signing the slug (src/lib/listings/gone-token.ts).
  * - Account pages: a fast, optimistic gate that bounces visitors with no
  *   session cookie to sign-in. It only checks that a cookie exists; real
  *   authorization happens in each page and server action via
@@ -36,7 +40,7 @@ import { hitRateLimits } from "@/lib/rate-limit-db";
  * - Demo-data mode (src/lib/demo-mode.ts): `X-Robots-Tag: noindex` on the
  *   pages that show sample data.
  *
- * The four jobs only act on their own paths (the listing paths, GONE_PATH,
+ * The four jobs only act on their own paths (the listing paths, GONE_PATH, GONE_VIEW_PATH,
  * ACCOUNT_PATHS, DEMO_CONTENT_PATHS); every other request passes through them
  * untouched and without a database call.
  */
@@ -50,7 +54,7 @@ const deps: GuardDeps = {
 };
 
 const ACCOUNT_PATHS = ["/dashboard", "/saved", "/account"];
-/** The page a gone listing's URL is rewritten to (src/app/(site)/listing-gone). */
+/** The 410 route handler a gone listing's URL is rewritten to (src/app/listing-gone). */
 const GONE_PATH = "/listing-gone";
 
 export async function proxy(request: NextRequest) {
@@ -88,6 +92,12 @@ async function route(request: NextRequest, path: string): Promise<NextResponse> 
       NextResponse.next()
     );
   }
+  // The gone page: only for the 410 handler's own fetch, which carries the slug's token.
+  if (path === GONE_VIEW_PATH || path.startsWith(`${GONE_VIEW_PATH}/`)) {
+    return goneViewAllowed(request, path)
+      ? NextResponse.next()
+      : new NextResponse(null, { status: 404 });
+  }
   // Rewrites don't run the proxy again, so this is only ever someone asking for it by name.
   if (path.startsWith(GONE_PATH)) return new NextResponse(null, { status: 404 });
   const account = ACCOUNT_PATHS.some((p) => path === p || path.startsWith(`${p}/`));
@@ -97,7 +107,10 @@ async function route(request: NextRequest, path: string): Promise<NextResponse> 
   return NextResponse.redirect(url);
 }
 
-/** The 410 for a listing that's gone, or null to carry on to its page. */
+/**
+ * For a listing that's gone, a rewrite to the 410 handler (the rewrite itself stays a 200:
+ * the handler sets the 410), or null to carry on to its page.
+ */
 async function goneListing(request: NextRequest, path: string): Promise<NextResponse | null> {
   // Reads only: a form sent from a page opened before the listing left still goes through.
   if (request.method !== "GET" && request.method !== "HEAD") return null;
@@ -112,9 +125,15 @@ async function goneListing(request: NextRequest, path: string): Promise<NextResp
     return null;
   }
   return NextResponse.rewrite(new URL(`${GONE_PATH}/${slug}`, request.url), {
-    status: 410,
     headers: { "X-Robots-Tag": "noindex" },
   });
+}
+
+/** Whether a request for GONE_VIEW_PATH is the 410 handler's: one slug, and its token. */
+function goneViewAllowed(request: NextRequest, path: string): boolean {
+  const slug = path.slice(GONE_VIEW_PATH.length + 1);
+  if (!slug || slug.includes("/")) return false;
+  return validGoneToken(slug, request.headers.get(GONE_TOKEN_HEADER), env.BETTER_AUTH_SECRET);
 }
 
 export const config = {

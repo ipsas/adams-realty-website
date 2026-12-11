@@ -1,9 +1,11 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { areas, townGuide } from "@/config/areas";
+import { env } from "@/lib/env";
 import { hitRateLimits } from "@/lib/rate-limit-db";
 import { proxy } from "@/proxy";
 import { parseGoneSlug } from "./gone-slug";
+import { GONE_TOKEN_HEADER, goneToken } from "./gone-token";
 import { isListingGone } from "./queries";
 
 // The proxy's database work.
@@ -97,10 +99,11 @@ describe("the proxy on a listing's URL", () => {
       }),
     );
 
-  it("answers a gone listing with a 410, noindex and the page for it", async () => {
+  it("sends a gone listing to the 410 handler, with noindex", async () => {
     for (const method of ["GET", "HEAD"]) {
       const res = await visit(`/homes/${SLUG}?utm_source=x`, { method });
-      expect(res.status).toBe(410);
+      // The handler sets the 410: on Vercel a rewrite's own 410 is a platform error page.
+      expect(res.status).toBe(200);
       expect(res.headers.get("x-robots-tag")).toBe("noindex");
       expect(res.headers.get("x-middleware-rewrite")).toBe(`http://localhost/listing-gone/${SLUG}`);
     }
@@ -145,11 +148,37 @@ describe("the proxy on a listing's URL", () => {
     expect(isListingGone).not.toHaveBeenCalled();
   });
 
-  it("never serves the gone page at its own address", async () => {
+  const TOKEN = { [GONE_TOKEN_HEADER]: goneToken(SLUG, env.BETTER_AUTH_SECRET) };
+
+  it("never serves the 410 handler at its own address, token or not", async () => {
     for (const path of ["/listing-gone", `/listing-gone/${SLUG}`, "/listing-gone/x?_rsc=1"]) {
-      const res = await visit(path);
+      for (const headers of [{}, TOKEN]) {
+        const res = await visit(path, { headers });
+        expect(res.status, path).toBe(404);
+        expect(res.headers.get("x-middleware-next"), path).toBeNull();
+      }
+    }
+  });
+
+  it("serves the gone page only to the handler's fetch, with the slug's token", async () => {
+    const ok = await visit(`/listing-gone-view/${SLUG}`, { headers: TOKEN });
+    expect(ok.headers.get("x-middleware-next")).toBe("1");
+
+    for (const [path, headers] of [
+      [`/listing-gone-view/${SLUG}`, {}],
+      [`/listing-gone-view/${SLUG}`, { [GONE_TOKEN_HEADER]: "" }],
+      [`/listing-gone-view/${SLUG}`, { [GONE_TOKEN_HEADER]: "0".repeat(64) }],
+      [`/listing-gone-view/${SLUG}`, { [GONE_TOKEN_HEADER]: goneToken(SLUG, "another-secret") }],
+      [`/listing-gone-view/royston-ga-30662-0abc123`, TOKEN],
+      [`/listing-gone-view/${SLUG}/x`, TOKEN],
+      ["/listing-gone-view", TOKEN],
+      ["/listing-gone-view/", TOKEN],
+      [`/listing-gone-viewx/${SLUG}`, TOKEN],
+    ] as const) {
+      const res = await visit(path, { headers });
       expect(res.status, path).toBe(404);
       expect(res.headers.get("x-middleware-next"), path).toBeNull();
     }
+    expect(isListingGone).not.toHaveBeenCalled();
   });
 });

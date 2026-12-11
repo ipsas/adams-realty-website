@@ -14,10 +14,12 @@ export const metadata: Metadata = {
 };
 
 /**
- * What a gone listing's /homes/<slug> URL shows, with a 410 (src/proxy.ts rewrites it here,
- * the only way in): the not-found message, and the town's homes when it has an area guide.
+ * What a gone listing's /homes/<slug> URL shows: the not-found message, and the town's homes
+ * when it has an area guide. src/proxy.ts rewrites that URL to the 410 route handler
+ * (src/app/listing-gone), which fetches this page and serves its HTML with the 410. The
+ * proxy lets nothing else in here: the handler's fetch carries a token signing the slug.
  */
-export default async function ListingGonePage(props: PageProps<"/listing-gone/[slug]">) {
+export default async function ListingGonePage(props: PageProps<"/listing-gone-view/[slug]">) {
   const area = findArea(parseGoneSlug((await props.params).slug)?.town);
 
   return (

@@ -4,7 +4,7 @@ import { isMarketState } from "@/lib/state-name";
 /**
  * Reads the town out of a listing's slug (`listingSlug`), for the /homes/<slug> URL of a
  * listing that's gone: the proxy answers those with a 410, and the page it shows them
- * (src/app/(site)/listing-gone) links the town's homes. Database-free.
+ * (src/app/(site)/listing-gone-view) links the town's homes. Database-free.
  */
 
 /** address-and-town, state, ZIP, id: `1504-magnolia-ct-canon-ga-30520-17c6dgn`. */
