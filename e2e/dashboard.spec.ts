@@ -82,7 +82,7 @@ test("the firm's own listings in a hidden status leave the public site but stay 
     await expect(page.locator("[aria-live=polite]")).toContainText(/No homes|0 results/);
     await expect(page.locator("article")).toHaveCount(0);
     const res = await page.goto(publicHref!);
-    expect(res?.status(), status).toBe(404);
+    expect(res?.status(), status).toBe(410);
 
     // Still in the dashboard, with its status, for staff to manage.
     await page.goto("/dashboard/listings");

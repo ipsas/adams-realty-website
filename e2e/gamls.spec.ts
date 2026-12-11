@@ -73,7 +73,7 @@ test.describe("listings Georgia MLS forbids showing", () => {
     }) => {
       const { slug } = await slugOf(mls);
       const res = await page.goto(`/homes/${slug}`);
-      expect(res?.status()).toBe(404);
+      expect(res?.status()).toBe(410);
       await expect(page.getByText(`MLS #${mls}`)).toHaveCount(0);
 
       for (const q of [`q=${mls}&pending=1`, `q=${mls}&mode=sold`]) {
