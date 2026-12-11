@@ -106,6 +106,24 @@ export const getListingBySlug = cache(async (slug: string) => {
   };
 });
 
+/**
+ * Whether /homes/<slug> has no page to show: no such listing, or one `getListingBySlug`
+ * keeps off the site. One light query, for the proxy's 410.
+ */
+export async function isListingGone(slug: string): Promise<boolean> {
+  const [row] = await db
+    .select({
+      id: listings.id,
+      fromFeed: listings.fromFeed,
+      status: listings.status,
+      removedAt: listings.removedAt,
+    })
+    .from(listings)
+    .where(eq(listings.slug, slug.slice(0, 200)))
+    .limit(1);
+  return !row || !canShowDetails(row);
+}
+
 export type ListingDetail = NonNullable<Awaited<ReturnType<typeof getListingBySlug>>>;
 
 /** The home page shows "Handpicked by our agents" only with at least this many homes. */

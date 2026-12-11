@@ -1,18 +1,19 @@
-import { ArrowRight, ChevronRight, Info, Map as MapIcon, MapPin } from "lucide-react";
+import { ArrowRight, Info, Map as MapIcon, MapPin } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AreaAgents } from "@/components/areas/area-agents";
+import { AreaBreadcrumb } from "@/components/areas/area-breadcrumb";
 import { AreaCta } from "@/components/areas/area-cta";
+import { AreaHomes } from "@/components/areas/area-homes";
 import { AreaJsonLd } from "@/components/areas/area-json-ld";
 import { MlsCredit } from "@/components/content/mls-attribution";
 import { MarketSnapshot } from "@/components/areas/market-snapshot";
 import { RecentSales } from "@/components/areas/recent-sales";
-import { ListingCard } from "@/components/listings/listing-card";
 import { OfficePhoneLink, SecondaryPhones } from "@/components/listings/listing-office-contact";
 import { LinkButton } from "@/components/ui/button";
 import { Photo } from "@/components/ui/photo";
-import { Container, SectionHeading } from "@/components/ui/section";
+import { Container } from "@/components/ui/section";
 import { areaHref, areaRegions, areas, countyLabel, type Area } from "@/config/areas";
 import { site } from "@/config/site";
 import { NEARBY_GUIDES_HEADING, nearbyAreas } from "@/lib/areas/nearby";
@@ -98,21 +99,7 @@ export default async function AreaGuidePage(props: PageProps<"/areas/[slug]">) {
       {/* Hero */}
       <header className="border-b border-line bg-sunken/60">
         <Container className="pt-3 pb-14 sm:pt-5 sm:pb-20">
-          <nav aria-label="Breadcrumb">
-            <ol className="flex items-center gap-1.5 text-sm text-muted">
-              <li>
-                <Link href="/areas" className="inline-flex h-10 items-center hover:text-ink">
-                  Area guides
-                </Link>
-              </li>
-              <li aria-hidden>
-                <ChevronRight className="size-3.5 text-faint" />
-              </li>
-              <li aria-current="page" className="truncate text-ink-soft">
-                {area.name}
-              </li>
-            </ol>
-          </nav>
+          <AreaBreadcrumb areaName={area.name} />
 
           <div className="mt-6 grid grid-cols-1 items-center gap-10 lg:mt-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-16">
             <div className="min-w-0">
@@ -246,47 +233,7 @@ export default async function AreaGuidePage(props: PageProps<"/areas/[slug]">) {
       </section>
 
       {/* Homes for sale */}
-      <section className="py-16 sm:py-20">
-        <Container>
-          <SectionHeading
-            eyebrow="For sale"
-            title={`Homes for sale in ${area.name}`}
-            description={
-              homes.length
-                ? homes.length < total
-                  ? `Newest first · showing ${homes.length} of ${total}`
-                  : "Newest first"
-                : undefined
-            }
-            action={
-              <LinkButton href={mapHref} variant="secondary">
-                <MapIcon /> See all on the map
-              </LinkButton>
-            }
-          />
-          {homes.length ? (
-            <div className="grid grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
-              {homes.map((l) => (
-                <ListingCard key={l.id} listing={l} />
-              ))}
-            </div>
-          ) : (
-            <div className="rounded-2xl border border-dashed border-line-strong px-6 py-12 text-center">
-              <p className="font-medium text-ink">Nothing for sale in {area.name} right now.</p>
-              <p className="mx-auto mt-2 max-w-md text-sm text-muted">
-                Homes here come and go quickly. Search the map to save a search, or ask one of our
-                agents about homes that haven&apos;t hit the market yet.
-              </p>
-              <div className="mt-6 flex flex-wrap justify-center gap-3">
-                <LinkButton href={mapHref}>Search the map</LinkButton>
-                <LinkButton href="/contact" variant="secondary">
-                  Ask an agent
-                </LinkButton>
-              </div>
-            </div>
-          )}
-        </Container>
-      </section>
+      <AreaHomes areaName={area.name} homes={homes} total={total} />
 
       {/* Recently sold + local agents */}
       <section className="pb-16 sm:pb-20">

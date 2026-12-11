@@ -7,12 +7,14 @@ import { crawlerVerifier } from "@/lib/crawler-verify";
 import { DEMO_ROBOTS_HEADER, demoDataMode, isDemoContentPath } from "@/lib/demo-mode";
 import { env } from "@/lib/env";
 import { guardListingData, type GuardDeps } from "@/lib/listing-guard";
+import { parseGoneSlug } from "@/lib/listings/gone-slug";
+import { isListingGone } from "@/lib/listings/queries";
 import { GATED_HEADERS, previewGate, previewPassword } from "@/lib/preview-gate";
 import { hitRateLimits } from "@/lib/rate-limit-db";
 
 /**
  * Runs on every request except Next's own files and a few public images (see
- * `config.matcher`). First the preview gate, then three jobs, by path:
+ * `config.matcher`). First the preview gate, then four jobs, by path:
  *
  * - Preview gate (src/lib/preview-gate.ts), only while PREVIEW_PASSWORD is set:
  *   visitors who haven't entered the password get the coming-soon page (page
@@ -25,6 +27,8 @@ import { hitRateLimits } from "@/lib/rate-limit-db";
  *   addresses and DNS-verified Google/Bing crawlers aren't limited. If the
  *   database can't be reached the request goes through: the limiter must
  *   never take the site down.
+ * - Gone listings: a /homes/<slug> with no page to show (`isListingGone`) gets a 410 and
+ *   /listing-gone, which is a 404 to anyone asking for it directly.
  * - Account pages: a fast, optimistic gate that bounces visitors with no
  *   session cookie to sign-in. It only checks that a cookie exists; real
  *   authorization happens in each page and server action via
@@ -32,9 +36,9 @@ import { hitRateLimits } from "@/lib/rate-limit-db";
  * - Demo-data mode (src/lib/demo-mode.ts): `X-Robots-Tag: noindex` on the
  *   pages that show sample data.
  *
- * The three jobs only act on their own paths (the listing paths, ACCOUNT_PATHS,
- * DEMO_CONTENT_PATHS); every other request passes through them untouched and
- * without a database call.
+ * The four jobs only act on their own paths (the listing paths, GONE_PATH,
+ * ACCOUNT_PATHS, DEMO_CONTENT_PATHS); every other request passes through them
+ * untouched and without a database call.
  */
 
 const deps: GuardDeps = {
@@ -46,6 +50,8 @@ const deps: GuardDeps = {
 };
 
 const ACCOUNT_PATHS = ["/dashboard", "/saved", "/account"];
+/** The page a gone listing's URL is rewritten to (src/app/(site)/listing-gone). */
+const GONE_PATH = "/listing-gone";
 
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
@@ -75,13 +81,40 @@ function gated(response: NextResponse): NextResponse {
 }
 
 async function route(request: NextRequest, path: string): Promise<NextResponse> {
-  if (isListingDataPath(path))
-    return (await guardListingData(request, deps)) ?? NextResponse.next();
+  if (isListingDataPath(path)) {
+    return (
+      (await guardListingData(request, deps)) ??
+      (await goneListing(request, path)) ??
+      NextResponse.next()
+    );
+  }
+  // Rewrites don't run the proxy again, so this is only ever someone asking for it by name.
+  if (path.startsWith(GONE_PATH)) return new NextResponse(null, { status: 404 });
   const account = ACCOUNT_PATHS.some((p) => path === p || path.startsWith(`${p}/`));
   if (!account || getSessionCookie(request)) return NextResponse.next();
   const url = new URL("/sign-in", request.url);
   url.searchParams.set("next", request.nextUrl.pathname + request.nextUrl.search);
   return NextResponse.redirect(url);
+}
+
+/** The 410 for a listing that's gone, or null to carry on to its page. */
+async function goneListing(request: NextRequest, path: string): Promise<NextResponse | null> {
+  // Reads only: a form sent from a page opened before the listing left still goes through.
+  if (request.method !== "GET" && request.method !== "HEAD") return null;
+  // One segment, and not percent-encoded: the page would decode it, so it may be a live listing.
+  const slug = /^\/homes\/([^/%]+)$/.exec(path)?.[1];
+  if (!slug || !parseGoneSlug(slug)) return null;
+  try {
+    if (!(await isListingGone(slug))) return null;
+  } catch (e) {
+    // Like the limiter, this must never take the site down.
+    console.error("[proxy] gone-listing check failed; letting the request through", e);
+    return null;
+  }
+  return NextResponse.rewrite(new URL(`${GONE_PATH}/${slug}`, request.url), {
+    status: 410,
+    headers: { "X-Robots-Tag": "noindex" },
+  });
 }
 
 export const config = {
