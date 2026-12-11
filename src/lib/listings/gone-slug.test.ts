@@ -148,16 +148,42 @@ describe("the proxy on a listing's URL", () => {
     expect(isListingGone).not.toHaveBeenCalled();
   });
 
-  const TOKEN = { [GONE_TOKEN_HEADER]: goneToken(SLUG, env.BETTER_AUTH_SECRET) };
+  const tokenFor = (slug: string) => ({
+    [GONE_TOKEN_HEADER]: goneToken(slug, env.BETTER_AUTH_SECRET),
+  });
+  const TOKEN = tokenFor(SLUG);
+  const ENCODED = SLUG.replace("-", "%2D");
 
-  it("never serves the 410 handler at its own address, token or not", async () => {
-    for (const path of ["/listing-gone", `/listing-gone/${SLUG}`, "/listing-gone/x?_rsc=1"]) {
-      for (const headers of [{}, TOKEN]) {
-        const res = await visit(path, { headers });
-        expect(res.status, path).toBe(404);
-        expect(res.headers.get("x-middleware-next"), path).toBeNull();
-      }
+  it("signs the rewrite with the slug's token, whatever token the visitor sent", async () => {
+    const res = await visit(`/homes/${SLUG}`, { headers: { [GONE_TOKEN_HEADER]: "0".repeat(64) } });
+    expect(res.headers.get("x-middleware-override-headers")).toContain(GONE_TOKEN_HEADER);
+    expect(res.headers.get(`x-middleware-request-${GONE_TOKEN_HEADER}`)).toBe(
+      TOKEN[GONE_TOKEN_HEADER],
+    );
+    expect(res.headers.get("x-middleware-request-user-agent")).toBe(CHROME["user-agent"]);
+  });
+
+  it("lets only that rewrite through to the 410 handler when the proxy runs on it again", async () => {
+    const ok = await visit(`/listing-gone/${SLUG}`, { headers: TOKEN });
+    expect(ok.headers.get("x-middleware-next")).toBe("1");
+
+    for (const [path, headers] of [
+      [`/listing-gone/${SLUG}`, {}],
+      [`/listing-gone/${SLUG}`, { [GONE_TOKEN_HEADER]: "0".repeat(64) }],
+      [`/listing-gone/${SLUG}`, { [GONE_TOKEN_HEADER]: goneToken(SLUG, "another-secret") }],
+      ["/listing-gone/royston-ga-30662-0abc123", TOKEN],
+      [`/listing-gone/${SLUG}/x`, TOKEN],
+      [`/listing-gone/${SLUG}/x`, tokenFor(`${SLUG}/x`)],
+      [`/listing-gone/${ENCODED}`, tokenFor(ENCODED)],
+      ["/listing-gone", TOKEN],
+      ["/listing-gone/x?_rsc=1", {}],
+      [`/listing-gonex/${SLUG}`, TOKEN],
+    ] as const) {
+      const res = await visit(path, { headers });
+      expect(res.status, path).toBe(404);
+      expect(res.headers.get("x-middleware-next"), path).toBeNull();
     }
+    expect(isListingGone).not.toHaveBeenCalled();
   });
 
   it("serves the gone page only to the handler's fetch, with the slug's token", async () => {

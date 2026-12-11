@@ -50,6 +50,18 @@ export function canShowDetails(l: Subject): boolean {
   return !isIdxHidden(l) && !(l.fromFeed && l.removedAt);
 }
 
+/**
+ * Whether /homes/<slug> is gone for good (the proxy's 410): no such listing, an expired or
+ * canceled one, or a feed listing that left the feed, unless it was coming soon. Anything
+ * else is the listing page's to answer (a hidden one there is a 404): Withdrawn still in the
+ * feed may be On Hold (the mapper stores both as `withdrawn`), so it isn't gone for good.
+ */
+export function isGoneForGood(l: Subject | undefined): boolean {
+  if (!l) return true;
+  if (l.status === "expired" || l.status === "canceled") return true;
+  return l.fromFeed && !!l.removedAt && l.status !== "coming_soon";
+}
+
 /** Whether only the primary photo may be shown (sold or off-market feed listings). */
 export function primaryPhotoOnly(l: Subject): boolean {
   return (

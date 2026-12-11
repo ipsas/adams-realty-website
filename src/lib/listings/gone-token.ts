@@ -29,3 +29,17 @@ export function validGoneToken(
   if (!token || !HEX_TOKEN.test(token)) return false;
   return timingSafeEqual(Buffer.from(token, "hex"), Buffer.from(goneToken(slug, secret), "hex"));
 }
+
+/**
+ * Whether `path` is `<base>/<slug>`, one segment and not percent-encoded, with `token` the
+ * slug's: the proxy's own rewrite to the 410 handler, which carries it.
+ */
+export function signedGonePath(
+  base: string,
+  path: string,
+  token: string | null | undefined,
+  secret: string,
+): boolean {
+  const slug = path.startsWith(`${base}/`) ? path.slice(base.length + 1) : "";
+  return /^[^/%]+$/.test(slug) && validGoneToken(slug, token, secret);
+}

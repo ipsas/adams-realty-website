@@ -35,7 +35,7 @@ import {
 } from "@/lib/search/suggest";
 import { cardColumns, officeLookupName, selectCards, withPhotos } from "./card";
 import { publicListingColumns } from "./public-fields";
-import { canShowDetails, primaryPhotoOnly, publicListing } from "./visibility";
+import { canShowDetails, isGoneForGood, primaryPhotoOnly, publicListing } from "./visibility";
 
 const LIVE_STATUSES = ["active", "coming_soon", "active_under_contract", "pending"] as const;
 
@@ -107,8 +107,8 @@ export const getListingBySlug = cache(async (slug: string) => {
 });
 
 /**
- * Whether /homes/<slug> has no page to show: no such listing, or one `getListingBySlug`
- * keeps off the site. One light query, for the proxy's 410.
+ * Whether /homes/<slug> is gone for good (`isGoneForGood`): no such listing, or one that
+ * won't come back. One light query, for the proxy's 410.
  */
 export async function isListingGone(slug: string): Promise<boolean> {
   const [row] = await db
@@ -121,7 +121,7 @@ export async function isListingGone(slug: string): Promise<boolean> {
     .from(listings)
     .where(eq(listings.slug, slug.slice(0, 200)))
     .limit(1);
-  return !row || !canShowDetails(row);
+  return isGoneForGood(row);
 }
 
 export type ListingDetail = NonNullable<Awaited<ReturnType<typeof getListingBySlug>>>;

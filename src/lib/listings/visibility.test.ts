@@ -4,6 +4,7 @@ import {
   allowedPhotos,
   canShowDetails,
   IDX_HIDDEN_STATUSES,
+  isGoneForGood,
   isIdxHidden,
   PRIMARY_PHOTO_ONLY_STATUSES,
   primaryPhotoOnly,
@@ -69,6 +70,33 @@ describe("Georgia MLS display rules", () => {
     expect(canShowDetails({ fromFeed: true, status: "active", removedAt })).toBe(false);
     expect(allowedPhotos({ fromFeed: true, status: "active", removedAt }, PHOTOS)).toEqual([]);
     expect(canShowDetails({ fromFeed: false, status: "active", removedAt })).toBe(true);
+  });
+
+  it("call a listing gone for good (410) only when it can't come back", () => {
+    expect(isGoneForGood(undefined)).toBe(true);
+    // Per status: [in the feed, left the feed]; the firm's own are gone for good only when
+    // expired or canceled, removed or not.
+    const feed: Record<(typeof STATUSES)[number], [boolean, boolean]> = {
+      active: [false, true],
+      coming_soon: [false, false],
+      active_under_contract: [false, true],
+      pending: [false, true],
+      closed: [false, true],
+      withdrawn: [false, true], // in the feed it may be On Hold: the page's 404, not a 410
+      expired: [true, true],
+      canceled: [true, true],
+    };
+    for (const status of STATUSES) {
+      for (const [i, removedAt] of [null, new Date("2026-09-01T00:00:00Z")].entries()) {
+        const at = `${status} removed=${!!removedAt}`;
+        expect(isGoneForGood({ fromFeed: true, status, removedAt }), `feed ${at}`).toBe(
+          feed[status][i],
+        );
+        expect(isGoneForGood({ fromFeed: false, status, removedAt }), `firm ${at}`).toBe(
+          status === "expired" || status === "canceled",
+        );
+      }
+    }
   });
 
   it("list every off-market status whose secondary photos are excluded", () => {

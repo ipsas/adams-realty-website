@@ -65,12 +65,13 @@ test("the firm's own listings in a hidden status leave the public site but stay 
   await page.goto(search);
   await expect(page.locator("article").first()).toContainText(street);
 
-  for (const [status, label] of [
-    ["coming_soon", "Coming soon"],
-    ["withdrawn", "Withdrawn"],
-    ["expired", "Expired"],
-    ["canceled", "Canceled"],
-  ]) {
+  // The page's answer: a 404 while it may come back, a 410 once gone for good.
+  for (const [status, label, code] of [
+    ["coming_soon", "Coming soon", 404],
+    ["withdrawn", "Withdrawn", 404],
+    ["expired", "Expired", 410],
+    ["canceled", "Canceled", 410],
+  ] as const) {
     await page.goto(editUrl);
     await page.selectOption("#status", status);
     await expect(page.getByTestId("status-not-public")).toBeVisible();
@@ -82,7 +83,7 @@ test("the firm's own listings in a hidden status leave the public site but stay 
     await expect(page.locator("[aria-live=polite]")).toContainText(/No homes|0 results/);
     await expect(page.locator("article")).toHaveCount(0);
     const res = await page.goto(publicHref!);
-    expect(res?.status(), status).toBe(410);
+    expect(res?.status(), status).toBe(code);
 
     // Still in the dashboard, with its status, for staff to manage.
     await page.goto("/dashboard/listings");

@@ -10,14 +10,17 @@ export function AreaHomes({
   areaName,
   homes,
   total,
+  className = "py-16 sm:py-20",
 }: {
   areaName: string;
   homes: ListingCardData[];
   total: number;
+  /** The section's padding: the guide's by default. */
+  className?: string;
 }) {
   const mapHref = searchHref({ q: areaName });
   return (
-    <section className="py-16 sm:py-20">
+    <section className={className}>
       <Container>
         <SectionHeading
           eyebrow="For sale"

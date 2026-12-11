@@ -8,7 +8,13 @@ import { DEMO_ROBOTS_HEADER, demoDataMode, isDemoContentPath } from "@/lib/demo-
 import { env } from "@/lib/env";
 import { guardListingData, type GuardDeps } from "@/lib/listing-guard";
 import { parseGoneSlug } from "@/lib/listings/gone-slug";
-import { GONE_TOKEN_HEADER, GONE_VIEW_PATH, validGoneToken } from "@/lib/listings/gone-token";
+import {
+  GONE_TOKEN_HEADER,
+  GONE_VIEW_PATH,
+  goneToken,
+  signedGonePath,
+  validGoneToken,
+} from "@/lib/listings/gone-token";
 import { isListingGone } from "@/lib/listings/queries";
 import { GATED_HEADERS, previewGate, previewPassword } from "@/lib/preview-gate";
 import { hitRateLimits } from "@/lib/rate-limit-db";
@@ -28,11 +34,12 @@ import { hitRateLimits } from "@/lib/rate-limit-db";
  *   addresses and DNS-verified Google/Bing crawlers aren't limited. If the
  *   database can't be reached the request goes through: the limiter must
  *   never take the site down.
- * - Gone listings: a /homes/<slug> with no page to show (`isListingGone`) is rewritten to
+ * - Gone listings: a /homes/<slug> gone for good (`isListingGone`) is rewritten to
  *   /listing-gone/<slug>, a route handler that answers 410 with the page at
  *   /listing-gone-view/<slug> (the 410 can't be the rewrite's own: Vercel turns that into its
- *   platform error page). Both are a 404 to anyone asking for them directly; the handler's
- *   fetch of the page carries a token signing the slug (src/lib/listings/gone-token.ts).
+ *   platform error page). Both are a 404 to anyone asking for them directly; the rewrite
+ *   and the handler's fetch of the page carry a token signing the slug
+ *   (src/lib/listings/gone-token.ts).
  * - Account pages: a fast, optimistic gate that bounces visitors with no
  *   session cookie to sign-in. It only checks that a cookie exists; real
  *   authorization happens in each page and server action via
@@ -98,8 +105,13 @@ async function route(request: NextRequest, path: string): Promise<NextResponse> 
       ? NextResponse.next()
       : new NextResponse(null, { status: 404 });
   }
-  // Rewrites don't run the proxy again, so this is only ever someone asking for it by name.
-  if (path.startsWith(GONE_PATH)) return new NextResponse(null, { status: 404 });
+  // `next start` runs the proxy again on goneListing's rewrite, which carries the slug's token.
+  if (path.startsWith(GONE_PATH)) {
+    const token = request.headers.get(GONE_TOKEN_HEADER);
+    return signedGonePath(GONE_PATH, path, token, env.BETTER_AUTH_SECRET)
+      ? NextResponse.next()
+      : new NextResponse(null, { status: 404 });
+  }
   const account = ACCOUNT_PATHS.some((p) => path === p || path.startsWith(`${p}/`));
   if (!account || getSessionCookie(request)) return NextResponse.next();
   const url = new URL("/sign-in", request.url);
@@ -124,8 +136,11 @@ async function goneListing(request: NextRequest, path: string): Promise<NextResp
     console.error("[proxy] gone-listing check failed; letting the request through", e);
     return null;
   }
+  const headers = new Headers(request.headers);
+  headers.set(GONE_TOKEN_HEADER, goneToken(slug, env.BETTER_AUTH_SECRET));
   return NextResponse.rewrite(new URL(`${GONE_PATH}/${slug}`, request.url), {
     headers: { "X-Robots-Tag": "noindex" },
+    request: { headers },
   });
 }
 

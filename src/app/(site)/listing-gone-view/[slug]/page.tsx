@@ -29,7 +29,9 @@ export default async function ListingGonePage(props: PageProps<"/listing-gone-vi
           <AreaBreadcrumb areaName={area.name} />
         </Container>
       )}
-      <div className="flex flex-col items-center justify-center px-4 py-24 text-center">
+      <div
+        className={`flex flex-col items-center justify-center px-4 ${area ? "pt-24 pb-12" : "py-24"} text-center`}
+      >
         <NotFoundMessage />
       </div>
       {area && <TownHomes area={area} />}
@@ -45,5 +47,5 @@ async function TownHomes({ area }: { area: Area }) {
     getAreaFeaturedListing(area),
   ]);
   const { homes, total } = areaGrid(newest, featured, 8, poolTotal);
-  return <AreaHomes areaName={area.name} homes={homes} total={total} />;
+  return <AreaHomes areaName={area.name} homes={homes} total={total} className="pb-16 sm:pb-20" />;
 }

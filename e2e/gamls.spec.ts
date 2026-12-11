@@ -23,6 +23,13 @@ const FIRM_HIDDEN = [
   { mls: "10599103", status: "expired", street: "103 Quail Hollow Rd", label: "Expired" },
   { mls: "10599104", status: "canceled", street: "104 Quail Hollow Rd", label: "Canceled" },
 ];
+/** What /homes/<slug> answers for these (all still listed): a 410 only once gone for good. */
+const PAGE_STATUS: Record<string, number> = {
+  coming_soon: 404,
+  withdrawn: 404,
+  expired: 410,
+  canceled: 410,
+};
 const SOLD = "10599005";
 const ATTRIBUTED = "10599006";
 
@@ -73,7 +80,7 @@ test.describe("listings Georgia MLS forbids showing", () => {
     }) => {
       const { slug } = await slugOf(mls);
       const res = await page.goto(`/homes/${slug}`);
-      expect(res?.status()).toBe(410);
+      expect(res?.status()).toBe(PAGE_STATUS[status]);
       await expect(page.getByText(`MLS #${mls}`)).toHaveCount(0);
 
       for (const q of [`q=${mls}&pending=1`, `q=${mls}&mode=sold`]) {
