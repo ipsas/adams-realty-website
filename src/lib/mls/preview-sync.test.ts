@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { shouldSyncFeed } from "./preview-sync.mjs";
+import { shouldSyncFeed, syncMinutes } from "./preview-sync.mjs";
 
 const ready = {
   VERCEL_ENV: "preview",
@@ -34,5 +34,20 @@ describe("shouldSyncFeed", () => {
     expect(shouldSyncFeed({ ...ready, MLS_GAMLS_TOKEN: "secret-x" }).reason).not.toContain(
       "secret",
     );
+  });
+});
+
+describe("syncMinutes", () => {
+  it("defaults to 2 when MLS_SYNC_MINUTES is unset, empty, garbage, not positive or over 40", () => {
+    expect(syncMinutes({})).toBe(2);
+    for (const v of [undefined, "", "  ", "abc", "0", "-5", "NaN", "Infinity", "41", "99"]) {
+      expect(syncMinutes({ MLS_SYNC_MINUTES: v })).toBe(2);
+    }
+  });
+
+  it("accepts a positive number up to 40", () => {
+    expect(syncMinutes({ MLS_SYNC_MINUTES: "12" })).toBe(12);
+    expect(syncMinutes({ MLS_SYNC_MINUTES: "25" })).toBe(25);
+    expect(syncMinutes({ MLS_SYNC_MINUTES: "40" })).toBe(40);
   });
 });

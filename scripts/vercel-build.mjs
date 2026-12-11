@@ -25,7 +25,8 @@
  * when MLS_SYNC_ENABLED is exactly "true" and MLS_GAMLS_TOKEN and
  * MLS_GAMLS_DATASET are set (shouldSyncFeed in src/lib/mls/preview-sync.mjs).
  * It then runs only on the Neon preview branch (neonBranchVerdict, the purge's
- * check); on the production branch it fails the build.
+ * check); on the production branch it fails the build. The sync window is
+ * MLS_SYNC_MINUTES (default 2).
  *
  * Preview purge (one-time, right after migrations): when VERCEL_ENV is
  * "preview" and MLS_PREVIEW_PURGE is exactly "true", scripts/preview-purge.mjs
@@ -48,7 +49,7 @@
  */
 import { execSync } from "node:child_process";
 import pg from "pg";
-import { shouldSyncFeed } from "../src/lib/mls/preview-sync.mjs";
+import { shouldSyncFeed, syncMinutes } from "../src/lib/mls/preview-sync.mjs";
 import {
   buildDbVerdict,
   neonBranchVerdict,
@@ -127,7 +128,7 @@ async function databaseSteps() {
     } else if (verdict === "ok") {
       try {
         run("npx tsx scripts/add-gamls-source.ts");
-        run("npx tsx scripts/sync.ts --minutes 2");
+        run(`npx tsx scripts/sync.ts --minutes ${syncMinutes(process.env)}`);
       } catch {
         console.warn("Georgia MLS feed load failed — continuing the build without it.");
       }

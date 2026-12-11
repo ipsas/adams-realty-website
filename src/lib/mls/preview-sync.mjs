@@ -14,3 +14,15 @@ export function shouldSyncFeed(env) {
   if (!env.MLS_GAMLS_DATASET) return { run: false, reason: "MLS_GAMLS_DATASET is not set" };
   return { run: true, reason: "preview build with MLS_SYNC_ENABLED, token and dataset set" };
 }
+
+/**
+ * Minutes the preview build's MLS sync may run: MLS_SYNC_MINUTES when it is a
+ * positive finite number no larger than 40, otherwise 2.
+ *
+ * @param {Record<string, string | undefined>} env
+ * @returns {number}
+ */
+export function syncMinutes(env) {
+  const n = Number(env.MLS_SYNC_MINUTES);
+  return Number.isFinite(n) && n > 0 && n <= 40 ? n : 2;
+}
