@@ -177,16 +177,16 @@ describe("the proxy on a listing's URL", () => {
     expect(findSlugByHash).toHaveBeenCalledWith(OLD);
   });
 
-  it("redirects to a stored slug that's gone, whose own request then gets the 410", async () => {
-    vi.mocked(listingSlugState).mockResolvedValueOnce("missing").mockResolvedValueOnce("gone");
-    vi.mocked(findSlugByHash).mockResolvedValueOnce(SLUG);
-    const first = await visit(`/homes/${OLD}`);
-    expect(first.status).toBe(301);
-    const second = await visit(new URL(first.headers.get("location")!).pathname);
-    expect(second.headers.get("x-middleware-rewrite")).toBe(
-      `http://localhost/listing-gone/${SLUG}`,
-    );
-    expect(findSlugByHash).toHaveBeenCalledOnce();
+  it("gives an old slug of a gone or hidden listing the 410 directly, never its address", async () => {
+    // findSlugByHash is null for a listing the public can't see (slug-hash.test.ts).
+    vi.mocked(listingSlugState).mockResolvedValueOnce("missing");
+    vi.mocked(findSlugByHash).mockResolvedValueOnce(null);
+    const res = await visit(`/homes/${OLD}`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("location")).toBeNull();
+    expect(res.headers.get("x-middleware-rewrite")).toBe(`http://localhost/listing-gone/${OLD}`);
+    expect(listingSlugState).toHaveBeenCalledOnce();
+    expect(findSlugByHash).toHaveBeenCalledWith(OLD);
   });
 
   it("gives a missing slug no listing's hash (none, two, or its own) the 410 as before", async () => {

@@ -40,7 +40,9 @@ import { hitRateLimits } from "@/lib/rate-limit-db";
  *   platform error page). Both are a 404 to anyone asking for them directly; the rewrite
  *   and the handler's fetch of the page carry a token signing the slug
  *   (src/lib/listings/gone-token.ts). A slug no listing has, whose 7-character hash one
- *   listing's slug ends in (its address corrected since), is instead a 301 to that slug.
+ *   listing's slug ends in (its address corrected since), is instead a 301 to that slug when
+ *   the public may see that listing. It never redirects to a listing the public can't see
+ *   (the Location would show its address): those old slugs get the 410 directly.
  * - Account pages: a fast, optimistic gate that bounces visitors with no
  *   session cookie to sign-in. It only checks that a cookie exists; real
  *   authorization happens in each page and server action via
@@ -123,7 +125,8 @@ async function route(request: NextRequest, path: string): Promise<NextResponse> 
 /**
  * For a listing that's gone, a rewrite to the 410 handler (the rewrite itself stays a 200:
  * the handler sets the 410), or null to carry on to its page. For an old slug (no listing has
- * it; one listing's slug has its hash), one 301 to the stored slug, which answers for itself.
+ * it; one listing's slug has its hash), one 301 to the stored slug, which answers for itself,
+ * but never to a listing the public can't see (`findSlugByHash`): that old slug gets the 410.
  */
 async function goneListing(request: NextRequest, path: string): Promise<NextResponse | null> {
   // Reads only: a form sent from a page opened before the listing left still goes through.

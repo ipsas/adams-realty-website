@@ -136,19 +136,28 @@ export async function isListingGone(slug: string): Promise<boolean> {
 
 /**
  * The stored slug of the one listing whose slug ends in `slug`'s hash (`slugHash`), when it
- * isn't `slug` itself: an MLS address correction leaves the old URL with the same hash. Null
- * when the slug has no hash, no listing or two have it, or it's the same slug. Reads
+ * isn't `slug` itself and the public may see it (`canShowDetails`): an MLS address correction
+ * leaves the old URL with the same hash. Null when the slug has no hash, no listing or two have
+ * it (hidden ones count), it's the same slug, or that listing is hidden from the public (a
+ * hidden status, or a feed listing that left the feed): a redirect's Location would show its
+ * address, so it never redirects to a listing the public can't see. Reads
  * listings_slug_hash_idx, which indexes exactly `right(slug, 7)`.
  */
 export async function findSlugByHash(slug: string): Promise<string | null> {
   const hash = slugHash(slug);
   if (!hash) return null;
   const rows = await db
-    .select({ slug: listings.slug })
+    .select({
+      slug: listings.slug,
+      status: listings.status,
+      fromFeed: listings.fromFeed,
+      removedAt: listings.removedAt,
+    })
     .from(listings)
     .where(sql`right(${listings.slug}, 7) = ${hash}`)
     .limit(2);
-  return rows.length === 1 && rows[0].slug !== slug ? rows[0].slug : null;
+  const [row] = rows;
+  return rows.length === 1 && row.slug !== slug && canShowDetails(row) ? row.slug : null;
 }
 
 export type ListingDetail = NonNullable<Awaited<ReturnType<typeof getListingBySlug>>>;
