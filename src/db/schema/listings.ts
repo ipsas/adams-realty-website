@@ -408,6 +408,8 @@ export const listings = pgTable(
     index("listings_postal_code_idx").on(t.postalCode.op("text_pattern_ops")),
     // The county search's and autocomplete's prefilter (`lower(county) like 'hall%'`).
     index("listings_county_idx").on(sql`lower(${t.county}) text_pattern_ops`),
+    // The proxy's old-slug redirect (`findSlugByHash`): the slug's 7-character hash suffix.
+    index("listings_slug_hash_idx").on(sql`right(${t.slug}, 7)`),
     index("listings_list_agent_idx").on(t.listAgentId),
     index("listings_updated_idx").on(t.updatedAt),
     index("listings_mls_number_idx").on(t.mlsNumber),

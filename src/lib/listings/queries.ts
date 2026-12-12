@@ -34,6 +34,7 @@ import {
   type Suggestion,
 } from "@/lib/search/suggest";
 import { cardColumns, officeLookupName, selectCards, withPhotos } from "./card";
+import { slugHash } from "./gone-slug";
 import { publicListingColumns } from "./public-fields";
 import { canShowDetails, isGoneForGood, primaryPhotoOnly, publicListing } from "./visibility";
 
@@ -107,10 +108,10 @@ export const getListingBySlug = cache(async (slug: string) => {
 });
 
 /**
- * Whether /homes/<slug> is gone for good (`isGoneForGood`): no such listing, or one that
- * won't come back. One light query, for the proxy's 410.
+ * What /homes/<slug> is, for the proxy: "missing" (no listing has the slug), "gone" (gone for
+ * good, `isGoneForGood`: one that won't come back) or "ok" (its page answers). One light query.
  */
-export async function isListingGone(slug: string): Promise<boolean> {
+export async function listingSlugState(slug: string): Promise<"missing" | "gone" | "ok"> {
   const [row] = await db
     .select({
       id: listings.id,
@@ -121,7 +122,33 @@ export async function isListingGone(slug: string): Promise<boolean> {
     .from(listings)
     .where(eq(listings.slug, slug.slice(0, 200)))
     .limit(1);
-  return isGoneForGood(row);
+  if (!row) return "missing";
+  return isGoneForGood(row) ? "gone" : "ok";
+}
+
+/**
+ * Whether /homes/<slug> is gone for good (`isGoneForGood`): no such listing, or one that
+ * won't come back.
+ */
+export async function isListingGone(slug: string): Promise<boolean> {
+  return (await listingSlugState(slug)) !== "ok";
+}
+
+/**
+ * The stored slug of the one listing whose slug ends in `slug`'s hash (`slugHash`), when it
+ * isn't `slug` itself: an MLS address correction leaves the old URL with the same hash. Null
+ * when the slug has no hash, no listing or two have it, or it's the same slug. Reads
+ * listings_slug_hash_idx, which indexes exactly `right(slug, 7)`.
+ */
+export async function findSlugByHash(slug: string): Promise<string | null> {
+  const hash = slugHash(slug);
+  if (!hash) return null;
+  const rows = await db
+    .select({ slug: listings.slug })
+    .from(listings)
+    .where(sql`right(${listings.slug}, 7) = ${hash}`)
+    .limit(2);
+  return rows.length === 1 && rows[0].slug !== slug ? rows[0].slug : null;
 }
 
 export type ListingDetail = NonNullable<Awaited<ReturnType<typeof getListingBySlug>>>;

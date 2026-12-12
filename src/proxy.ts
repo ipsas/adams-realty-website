@@ -7,7 +7,7 @@ import { crawlerVerifier } from "@/lib/crawler-verify";
 import { DEMO_ROBOTS_HEADER, demoDataMode, isDemoContentPath } from "@/lib/demo-mode";
 import { env } from "@/lib/env";
 import { guardListingData, type GuardDeps } from "@/lib/listing-guard";
-import { parseGoneSlug } from "@/lib/listings/gone-slug";
+import { parseGoneSlug, slugHash } from "@/lib/listings/gone-slug";
 import {
   GONE_TOKEN_HEADER,
   GONE_VIEW_PATH,
@@ -15,7 +15,7 @@ import {
   signedGonePath,
   validGoneToken,
 } from "@/lib/listings/gone-token";
-import { isListingGone } from "@/lib/listings/queries";
+import { findSlugByHash, listingSlugState } from "@/lib/listings/queries";
 import { GATED_HEADERS, previewGate, previewPassword } from "@/lib/preview-gate";
 import { hitRateLimits } from "@/lib/rate-limit-db";
 
@@ -34,12 +34,13 @@ import { hitRateLimits } from "@/lib/rate-limit-db";
  *   addresses and DNS-verified Google/Bing crawlers aren't limited. If the
  *   database can't be reached the request goes through: the limiter must
  *   never take the site down.
- * - Gone listings: a /homes/<slug> gone for good (`isListingGone`) is rewritten to
+ * - Gone listings: a /homes/<slug> gone for good (`listingSlugState`) is rewritten to
  *   /listing-gone/<slug>, a route handler that answers 410 with the page at
  *   /listing-gone-view/<slug> (the 410 can't be the rewrite's own: Vercel turns that into its
  *   platform error page). Both are a 404 to anyone asking for them directly; the rewrite
  *   and the handler's fetch of the page carry a token signing the slug
- *   (src/lib/listings/gone-token.ts).
+ *   (src/lib/listings/gone-token.ts). A slug no listing has, whose 7-character hash one
+ *   listing's slug ends in (its address corrected since), is instead a 301 to that slug.
  * - Account pages: a fast, optimistic gate that bounces visitors with no
  *   session cookie to sign-in. It only checks that a cookie exists; real
  *   authorization happens in each page and server action via
@@ -121,7 +122,8 @@ async function route(request: NextRequest, path: string): Promise<NextResponse> 
 
 /**
  * For a listing that's gone, a rewrite to the 410 handler (the rewrite itself stays a 200:
- * the handler sets the 410), or null to carry on to its page.
+ * the handler sets the 410), or null to carry on to its page. For an old slug (no listing has
+ * it; one listing's slug has its hash), one 301 to the stored slug, which answers for itself.
  */
 async function goneListing(request: NextRequest, path: string): Promise<NextResponse | null> {
   // Reads only: a form sent from a page opened before the listing left still goes through.
@@ -130,7 +132,14 @@ async function goneListing(request: NextRequest, path: string): Promise<NextResp
   const slug = /^\/homes\/([^/%]+)$/.exec(path)?.[1];
   if (!slug || !parseGoneSlug(slug)) return null;
   try {
-    if (!(await isListingGone(slug))) return null;
+    const state = await listingSlugState(slug);
+    if (state === "ok") return null;
+    const stored = state === "missing" && slugHash(slug) ? await findSlugByHash(slug) : null;
+    if (stored) {
+      const url = new URL(`/homes/${stored}`, request.url);
+      url.search = request.nextUrl.search;
+      return NextResponse.redirect(url, 301);
+    }
   } catch (e) {
     // Like the limiter, this must never take the site down.
     console.error("[proxy] gone-listing check failed; letting the request through", e);

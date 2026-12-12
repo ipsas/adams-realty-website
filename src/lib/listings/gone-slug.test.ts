@@ -4,17 +4,22 @@ import { areas, townGuide } from "@/config/areas";
 import { env } from "@/lib/env";
 import { hitRateLimits } from "@/lib/rate-limit-db";
 import { proxy } from "@/proxy";
-import { parseGoneSlug } from "./gone-slug";
+import { parseGoneSlug, slugHash } from "./gone-slug";
 import { GONE_TOKEN_HEADER, goneToken } from "./gone-token";
-import { isListingGone } from "./queries";
+import { findSlugByHash, listingSlugState } from "./queries";
+import { listingSlug, shortHash } from "./slug";
 
 // The proxy's database work.
 vi.mock("@/lib/rate-limit-db", () => ({
   hitRateLimits: vi.fn(async () => ({ ok: true, retryAfter: 0, exceeded: null })),
 }));
-vi.mock("./queries", () => ({ isListingGone: vi.fn(async () => true) }));
+vi.mock("./queries", () => ({
+  listingSlugState: vi.fn(async () => "gone"),
+  findSlugByHash: vi.fn(async () => null),
+}));
 
-beforeEach(() => vi.clearAllMocks());
+// Back to the factories' implementations, dropping any test's mockResolvedValue.
+beforeEach(() => vi.resetAllMocks());
 
 describe("parseGoneSlug", () => {
   // Real gone URLs: the town in each, and whether that town has a guide.
@@ -88,8 +93,37 @@ describe("parseGoneSlug", () => {
   });
 });
 
+describe("slugHash", () => {
+  it("is the shortHash a listing's slug ends in, and null for any other shape", () => {
+    const slug = listingSlug({
+      addressLine1: "1504 Magnolia Ct",
+      city: "Canon",
+      state: "GA",
+      postalCode: "30520",
+      sourceSlug: "gamls",
+      listingKey: "k1",
+    });
+    expect(slugHash(slug)).toBe(shortHash("gamls:k1"));
+    expect(slugHash("royston-ga-30662-0abc123")).toBe("0abc123");
+    for (const s of [
+      "",
+      "ga-30520-17c6dgn",
+      "canon-ga-30520-17c6d",
+      "canon-ga-30520-17c6dgna",
+      "canon-ga-30520-17C6DGN",
+      "canon-geo-30520-17c6dgn",
+      "canon-ga-3052-17c6dgn",
+      "canon-ga-30520-17c6dgn/photos",
+    ]) {
+      expect(slugHash(s), s).toBeNull();
+    }
+  });
+});
+
 describe("the proxy on a listing's URL", () => {
   const SLUG = "1504-magnolia-ct-canon-ga-30520-17c6dgn";
+  // SLUG's listing before its address was corrected: the same hash.
+  const OLD = "1504-magnolia-court-canon-ga-30520-17c6dgn";
   const CHROME = { "user-agent": "Mozilla/5.0 (Windows NT 10.0) Chrome/140.0 Safari/537.36" };
   const visit = (path: string, init: { method?: string; headers?: Record<string, string> } = {}) =>
     proxy(
@@ -107,22 +141,89 @@ describe("the proxy on a listing's URL", () => {
       expect(res.headers.get("x-robots-tag")).toBe("noindex");
       expect(res.headers.get("x-middleware-rewrite")).toBe(`http://localhost/listing-gone/${SLUG}`);
     }
-    expect(isListingGone).toHaveBeenCalledWith(SLUG);
+    expect(listingSlugState).toHaveBeenCalledWith(SLUG);
+    // The slug's own row decides: no hash lookup.
+    expect(findSlugByHash).not.toHaveBeenCalled();
   });
 
   it("leaves a listing that still has a page alone", async () => {
-    vi.mocked(isListingGone).mockResolvedValueOnce(false);
+    vi.mocked(listingSlugState).mockResolvedValueOnce("ok");
     const res = await visit(`/homes/${SLUG}`);
     expect(res.headers.get("x-middleware-next")).toBe("1");
     expect(res.headers.get("x-robots-tag")).toBeNull();
+    expect(res.headers.get("location")).toBeNull();
+    expect(findSlugByHash).not.toHaveBeenCalled();
   });
 
   it("lets the request through when the database can't be reached", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    vi.mocked(isListingGone).mockRejectedValueOnce(new Error("down"));
+    vi.mocked(listingSlugState).mockRejectedValueOnce(new Error("down"));
     expect((await visit(`/homes/${SLUG}`)).headers.get("x-middleware-next")).toBe("1");
-    expect(log).toHaveBeenCalledOnce();
+    vi.mocked(listingSlugState).mockResolvedValueOnce("missing");
+    vi.mocked(findSlugByHash).mockRejectedValueOnce(new Error("down"));
+    expect((await visit(`/homes/${OLD}`)).headers.get("x-middleware-next")).toBe("1");
+    expect(log).toHaveBeenCalledTimes(2);
     log.mockRestore();
+  });
+
+  it("sends an old slug, with its query, one 301 to the slug stored with its hash", async () => {
+    vi.mocked(listingSlugState).mockResolvedValueOnce("missing");
+    vi.mocked(findSlugByHash).mockResolvedValueOnce(SLUG);
+    const res = await visit(`/homes/${OLD}?utm_source=x&page=2`);
+    expect(res.status).toBe(301);
+    expect(res.headers.get("location")).toBe(`http://localhost/homes/${SLUG}?utm_source=x&page=2`);
+    expect(res.headers.get("x-middleware-rewrite")).toBeNull();
+    expect(listingSlugState).toHaveBeenCalledWith(OLD);
+    expect(findSlugByHash).toHaveBeenCalledWith(OLD);
+  });
+
+  it("redirects to a stored slug that's gone, whose own request then gets the 410", async () => {
+    vi.mocked(listingSlugState).mockResolvedValueOnce("missing").mockResolvedValueOnce("gone");
+    vi.mocked(findSlugByHash).mockResolvedValueOnce(SLUG);
+    const first = await visit(`/homes/${OLD}`);
+    expect(first.status).toBe(301);
+    const second = await visit(new URL(first.headers.get("location")!).pathname);
+    expect(second.headers.get("x-middleware-rewrite")).toBe(
+      `http://localhost/listing-gone/${SLUG}`,
+    );
+    expect(findSlugByHash).toHaveBeenCalledOnce();
+  });
+
+  it("gives a missing slug no listing's hash (none, two, or its own) the 410 as before", async () => {
+    vi.mocked(listingSlugState).mockResolvedValueOnce("missing");
+    const res = await visit(`/homes/${OLD}`);
+    expect(res.headers.get("x-middleware-rewrite")).toBe(`http://localhost/listing-gone/${OLD}`);
+    expect(res.headers.get("location")).toBeNull();
+    expect(findSlugByHash).toHaveBeenCalledWith(OLD);
+  });
+
+  it("looks up no hash for a suffix that isn't 7 lowercase characters", async () => {
+    vi.mocked(listingSlugState).mockResolvedValue("missing");
+    vi.mocked(findSlugByHash).mockResolvedValue(SLUG);
+    for (const slug of [SLUG.slice(0, -2), `${SLUG}a`]) {
+      const res = await visit(`/homes/${slug}`);
+      expect(res.headers.get("x-middleware-rewrite"), slug).toBe(
+        `http://localhost/listing-gone/${slug}`,
+      );
+    }
+    const upper = await visit(`/homes/${SLUG.slice(0, -7)}17C6DGN`);
+    expect(upper.headers.get("x-middleware-next")).toBe("1");
+    expect(listingSlugState).toHaveBeenCalledTimes(2);
+    expect(findSlugByHash).not.toHaveBeenCalled();
+  });
+
+  it("never redirects a form post or a percent-encoded slug", async () => {
+    vi.mocked(listingSlugState).mockResolvedValue("missing");
+    vi.mocked(findSlugByHash).mockResolvedValue(SLUG);
+    for (const [path, init] of [
+      [`/homes/${OLD}`, { method: "POST" }],
+      [`/homes/${OLD.replace("-", "%2D")}`, {}],
+    ] as const) {
+      const res = await visit(path, init);
+      expect(res.headers.get("x-middleware-next"), path).toBe("1");
+      expect(res.headers.get("location"), path).toBeNull();
+    }
+    expect(findSlugByHash).not.toHaveBeenCalled();
   });
 
   it("checks nothing else: search, malformed slugs, deeper paths, encoded slugs, form posts", async () => {
@@ -136,7 +237,7 @@ describe("the proxy on a listing's URL", () => {
     ] as const) {
       expect((await visit(path, init)).headers.get("x-middleware-next"), path).toBe("1");
     }
-    expect(isListingGone).not.toHaveBeenCalled();
+    expect(listingSlugState).not.toHaveBeenCalled();
   });
 
   it("keeps the rate limit and the scraper block first", async () => {
@@ -145,7 +246,7 @@ describe("the proxy on a listing's URL", () => {
     expect(busy.status).toBe(429);
     const scraper = await visit(`/homes/${SLUG}`, { headers: { "user-agent": "curl/8.0" } });
     expect(scraper.status).toBe(403);
-    expect(isListingGone).not.toHaveBeenCalled();
+    expect(listingSlugState).not.toHaveBeenCalled();
   });
 
   const tokenFor = (slug: string) => ({
@@ -183,7 +284,7 @@ describe("the proxy on a listing's URL", () => {
       expect(res.status, path).toBe(404);
       expect(res.headers.get("x-middleware-next"), path).toBeNull();
     }
-    expect(isListingGone).not.toHaveBeenCalled();
+    expect(listingSlugState).not.toHaveBeenCalled();
   });
 
   it("serves the gone page only to the handler's fetch, with the slug's token", async () => {
@@ -205,6 +306,6 @@ describe("the proxy on a listing's URL", () => {
       expect(res.status, path).toBe(404);
       expect(res.headers.get("x-middleware-next"), path).toBeNull();
     }
-    expect(isListingGone).not.toHaveBeenCalled();
+    expect(listingSlugState).not.toHaveBeenCalled();
   });
 });

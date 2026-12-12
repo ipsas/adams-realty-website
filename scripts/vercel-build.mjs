@@ -27,6 +27,11 @@
  * It then runs only on the Neon preview branch (neonBranchVerdict, the purge's
  * check); on the production branch it fails the build.
  *
+ * Slug-hash index (right before migrations): scripts/ensure-slug-hash-index.mjs builds
+ * listings_slug_hash_idx CONCURRENTLY, so migration 0030's plain CREATE INDEX (which can't be
+ * concurrent inside the migrator's transaction) finds it and doesn't block listing writes; a
+ * failure only logs a warning, and the migration then builds it.
+ *
  * Preview purge (one-time, right after migrations): when VERCEL_ENV is
  * "preview" and MLS_PREVIEW_PURGE is exactly "true", scripts/preview-purge.mjs
  * deletes all listings and deactivates the demo and Georgia MLS sources, only
@@ -49,6 +54,7 @@
 import { execSync } from "node:child_process";
 import pg from "pg";
 import { shouldSyncFeed } from "../src/lib/mls/preview-sync.mjs";
+import { ensureSlugHashIndex } from "./ensure-slug-hash-index.mjs";
 import {
   buildDbVerdict,
   neonBranchVerdict,
@@ -88,8 +94,24 @@ if (!process.env.DATABASE_URL) {
 
 run("npx next build");
 
-/** Migrate, purge, seed, MLS sync, preview counts, keyword backfill; only after an "ok" check. */
+/**
+ * Slug-hash index, migrate, purge, seed, MLS sync, preview counts, keyword backfill; only after
+ * an "ok" check.
+ */
 async function databaseSteps() {
+  try {
+    const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
+    await client.connect();
+    try {
+      console.log(`Slug-hash index: ${await ensureSlugHashIndex(client)}.`);
+    } finally {
+      await client.end();
+    }
+  } catch (e) {
+    console.warn(
+      `Slug-hash index step failed; the migration builds it instead: ${e instanceof Error ? e.message : e}`,
+    );
+  }
   run("npx drizzle-kit migrate");
   const purge = purgeDecision(process.env);
   if (purge.run) {
