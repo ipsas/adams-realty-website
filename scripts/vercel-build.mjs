@@ -113,6 +113,34 @@ async function databaseSteps() {
     );
   }
   run("npx drizzle-kit migrate");
+  // Throwaway diagnostic (never merged): the slug-hash lookup's plan on the preview branch.
+  if (process.env.VERCEL_ENV === "preview") {
+    try {
+      const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
+      await client.connect();
+      try {
+        await client.query("BEGIN READ ONLY");
+        for (const hash of ["0mld6ce", "zzzzzzz"]) {
+          const { rows } = await client.query(
+            "EXPLAIN (ANALYZE, BUFFERS, COSTS OFF) select slug from listings where right(slug, 7) = $1 limit 2",
+            [hash],
+          );
+          for (const row of rows) console.log(`EXPLAIN slug-hash ${hash}: ${row["QUERY PLAN"]}`);
+        }
+        const listings = await client.query("select count(*)::int from listings");
+        console.log(`EXPLAIN slug-hash listings count: ${listings.rows[0].count}`);
+        const index = await client.query(
+          "select count(*)::int as n from pg_indexes where indexname = 'listings_slug_hash_idx'",
+        );
+        console.log(`EXPLAIN slug-hash listings_slug_hash_idx present: ${index.rows[0].n}`);
+        await client.query("ROLLBACK");
+      } finally {
+        await client.end();
+      }
+    } catch (e) {
+      console.warn(`EXPLAIN slug-hash diagnostic failed: ${e instanceof Error ? e.message : e}`);
+    }
+  }
   const purge = purgeDecision(process.env);
   if (purge.run) {
     // A production-branch connection throws here and fails the build.
