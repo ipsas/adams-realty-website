@@ -61,20 +61,10 @@ const nextConfig: NextConfig = {
   /**
    * Hidden agents' photos (src/config/hidden-agents.ts) are a 301 to /agents: files in
    * public/, which the proxy never sees (its matcher skips /team), and redirects come first.
-   * So is the image optimizer's URL for each (/_next/image?url=<photo path>), matched on `url`.
    */
   async redirects() {
-    const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     return hiddenAgents.flatMap((a) =>
-      a.photoPaths.flatMap((source) => [
-        { source, destination: "/agents", statusCode: 301 },
-        {
-          source: "/_next/image",
-          has: [{ type: "query" as const, key: "url", value: `^${escapeRegex(source)}$` }],
-          destination: "/agents",
-          statusCode: 301,
-        },
-      ]),
+      a.photoPaths.map((source) => ({ source, destination: "/agents", statusCode: 301 })),
     );
   },
   async headers() {
