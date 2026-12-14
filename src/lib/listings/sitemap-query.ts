@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { agents, listings } from "@/db/schema";
+import { agentNotHiddenSql } from "@/lib/agents/hidden";
 import { corridorCondition } from "@/lib/areas/corridor";
 import { LISTING_SITEMAP_CHUNK_SIZE, LISTING_SITEMAP_CHUNKS } from "./sitemap-chunks";
 import { publicListing } from "./visibility";
@@ -67,10 +68,10 @@ export async function getListingSitemapChunks(
     .limit(LISTING_SITEMAP_CHUNKS);
 }
 
-/** Active agent profiles, for the pages sitemap. */
+/** Active agent profiles, for the pages sitemap; no hidden agent's (src/config/hidden-agents.ts). */
 export async function getSitemapAgents() {
   return db
     .select({ slug: agents.slug, updatedAt: agents.updatedAt })
     .from(agents)
-    .where(eq(agents.isActive, true));
+    .where(and(eq(agents.isActive, true), agentNotHiddenSql()));
 }
