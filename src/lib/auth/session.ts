@@ -5,11 +5,15 @@ import { cache } from "react";
 import { db } from "@/db";
 import { agents } from "@/db/schema";
 import { auth } from "./auth";
+import { withoutBlockedSession } from "./blocked-login";
 import type { Actor, Role } from "./permissions";
 
-/** The current Better Auth session, deduplicated per request. */
+/**
+ * The current Better Auth session, deduplicated per request. A turned-off dashboard login
+ * (src/config/hidden-agents.ts) reads as signed out, and its sessions are ended.
+ */
 export const getSession = cache(async () => {
-  return auth.api.getSession({ headers: await headers() });
+  return withoutBlockedSession(await auth.api.getSession({ headers: await headers() }));
 });
 
 /**
