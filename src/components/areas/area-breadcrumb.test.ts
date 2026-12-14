@@ -28,9 +28,19 @@ describe("AreaBreadcrumb", () => {
       '<nav aria-label="Breadcrumb"><ol class="flex items-center gap-1.5 text-sm text-muted">' +
         `<li><a class="${LINK}" href="/areas">Area guides</a></li>` +
         `<li aria-hidden="true">${CHEVRON}</li>` +
-        `<li class="truncate text-ink-soft"><a class="${LINK}" href="/areas/flowery-branch">Flowery Branch</a></li>` +
+        '<li class="flex min-w-0 text-ink-soft">' +
+        '<a class="inline-flex h-10 min-w-0 items-center hover:text-ink" href="/areas/flowery-branch">' +
+        '<span class="truncate">Flowery Branch</span></a></li>' +
         "</ol></nav>",
     );
     expect(html).not.toContain("aria-current");
+  });
+
+  // The li's overflow:hidden (truncate) would clip the link's focus outline, drawn 2px outside it.
+  it("truncates the linked town inside the link, so nothing around the link clips its focus ring", () => {
+    const html = render({ areaName: "Flowery Branch", href: "/areas/flowery-branch" });
+    const town = html.slice(html.lastIndexOf("<li"));
+    expect(town.match(/truncate|overflow/g)).toEqual(["truncate"]);
+    expect(town).toMatch(/<a [^>]*><span class="truncate">Flowery Branch<\/span><\/a>/);
   });
 });

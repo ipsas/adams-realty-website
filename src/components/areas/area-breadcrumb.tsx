@@ -17,15 +17,19 @@ export function AreaBreadcrumb({ areaName, href }: { areaName: string; href?: st
         <li aria-hidden>
           <ChevronRight className="size-3.5 text-faint" />
         </li>
-        <li aria-current={href ? undefined : "page"} className="truncate text-ink-soft">
-          {href ? (
-            <Link href={href} className="inline-flex h-10 items-center hover:text-ink">
-              {areaName}
+        {href ? (
+          // truncate sits on the span, not the li: the li's overflow:hidden would clip the link's
+          // focus outline. min-w-0 on the li and the link lets a long name shrink to an ellipsis.
+          <li className="flex min-w-0 text-ink-soft">
+            <Link href={href} className="inline-flex h-10 min-w-0 items-center hover:text-ink">
+              <span className="truncate">{areaName}</span>
             </Link>
-          ) : (
-            areaName
-          )}
-        </li>
+          </li>
+        ) : (
+          <li aria-current="page" className="truncate text-ink-soft">
+            {areaName}
+          </li>
+        )}
       </ol>
     </nav>
   );
