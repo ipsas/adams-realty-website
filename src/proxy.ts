@@ -18,11 +18,14 @@ import {
 import { findSlugByHash, listingSlugState } from "@/lib/listings/queries";
 import { GATED_HEADERS, previewGate, previewPassword } from "@/lib/preview-gate";
 import { hitRateLimits } from "@/lib/rate-limit-db";
+import { vercelAliasRedirect } from "@/lib/vercel-alias-redirect";
 
 /**
  * Runs on every request except Next's own files and a few public images (see
- * `config.matcher`). First the preview gate, then four jobs, by path:
+ * `config.matcher`). First the alias redirect, then the preview gate, then four jobs, by path:
  *
+ * - Alias redirect (src/lib/vercel-alias-redirect.ts): a page load on the production alias,
+ *   adams-realty-website.vercel.app, is a 301 to the same path and query on adamsrealtyga.com.
  * - Preview gate (src/lib/preview-gate.ts), only while PREVIEW_PASSWORD is set:
  *   visitors who haven't entered the password get the coming-soon page (page
  *   loads) or a 401 (everything else). No database: a cookie and an HMAC.
@@ -68,6 +71,8 @@ const ACCOUNT_PATHS = ["/dashboard", "/saved", "/account"];
 const GONE_PATH = "/listing-gone";
 
 export async function proxy(request: NextRequest) {
+  const alias = vercelAliasRedirect(request);
+  if (alias) return NextResponse.redirect(alias, 301);
   const path = request.nextUrl.pathname;
   const gate = await previewGate(request, previewPassword(), env.BETTER_AUTH_SECRET);
   if (gate.action === "redirect") {
