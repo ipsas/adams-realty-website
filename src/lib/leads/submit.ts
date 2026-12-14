@@ -4,6 +4,7 @@ import { site } from "@/config/site";
 import type { Executor } from "@/db";
 import { agents, inquiries, listings } from "@/db/schema";
 import { displayAgentEmail } from "@/lib/agents/display-email";
+import { isHiddenAgent } from "@/lib/agents/hidden";
 import { offersTours } from "@/lib/areas/firm-area";
 import type { SendEmail } from "@/lib/email";
 import { countLeadToken, hitFormLimits, isKnownCustomer, retryPhrase } from "@/lib/form-guard";
@@ -150,13 +151,16 @@ export async function submitInquiry(
     // (a problem report about one still reaches the office).
     if (!report && !canShowDetails(listing))
       return { ok: false, message: "That home is no longer available." };
-    if (!report) agentId ??= listing.listAgentId;
+    // Not to a hidden agent (src/config/hidden-agents.ts), named on the listing or below.
+    if (!report && !isHiddenAgent({ name: listing.listAgentName })) agentId ??= listing.listAgentId;
     outOfArea = !offersTours(listing);
     Object.assign(d, withoutTour(d, !outOfArea && !report));
   }
-  const [agent] = agentId
+  const [found] = agentId
     ? await db.select().from(agents).where(eq(agents.id, agentId)).limit(1)
     : [];
+  // A hidden agent's lead goes to the office inbox, like an unassigned one.
+  const agent = found && !isHiddenAgent(found) ? found : undefined;
 
   const tourAt =
     d.type === "tour" && d.tourDate && d.tourTime ? zonedDateTime(d.tourDate, d.tourTime) : null;

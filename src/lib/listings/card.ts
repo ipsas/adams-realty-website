@@ -1,6 +1,7 @@
 import { inArray, lt, sql } from "drizzle-orm";
 import type { Executor } from "@/db";
 import { listingMedia, listings, openHouses } from "@/db/schema";
+import { listingAgentHiddenSql } from "@/lib/agents/hidden";
 import { listingContact } from "./attribution-contact";
 import { allowedPhotos } from "./visibility";
 
@@ -62,6 +63,8 @@ export const cardColumns = {
   listAgentMlsId: sql<string | null>`(
     select a.mls_agent_id from agents a where a.id = "listings"."list_agent_id"
   )`,
+  // A hidden agent's listing shows the office contact (listingContact). Only this flag: no name.
+  listAgentHidden: listingAgentHiddenSql(),
   // For the all-in monthly estimate (quickMonthlyCost) on cards and rows.
   taxAnnualAmount: listings.taxAnnualAmount,
   hoaFee: listings.hoaFee,
@@ -118,6 +121,8 @@ export async function withPhotos(db: Executor, rows: CardRow[]): Promise<Listing
     const contact = listingContact(r);
     return {
       ...r,
+      // A hidden agent's MLS agent ID can spell their name: not in the card data either.
+      listAgentMlsId: r.listAgentHidden ? null : r.listAgentMlsId,
       attributionPhone: contact.phone,
       attributionEmail: contact.email,
       photos: allowedPhotos(

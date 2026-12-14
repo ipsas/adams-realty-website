@@ -2,6 +2,7 @@ import { and, asc, desc, eq, sql, type SQL } from "drizzle-orm";
 import type { Area } from "@/config/areas";
 import { db } from "@/db";
 import { agents, listings } from "@/db/schema";
+import { agentNotHiddenSql } from "@/lib/agents/hidden";
 import { selectCards, withPhotos } from "@/lib/listings/card";
 import { SQFT_PER_ACRE } from "@/lib/listings/land";
 import { publicListing } from "@/lib/listings/visibility";
@@ -271,6 +272,7 @@ export async function getAreaAgents(area: Area) {
     .where(
       and(
         eq(agents.isActive, true),
+        agentNotHiddenSql(),
         sql`exists (
           select 1 from unnest(${agents.serviceAreas}) as sa(name)
           where ${normalizedSql(sql`sa.name`)} = any(${textArray(serviceAreaKeys(area))})

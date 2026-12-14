@@ -2,6 +2,7 @@ import { count, sql, type SQL } from "drizzle-orm";
 import { db, type Executor } from "@/db";
 import { site } from "@/config/site";
 import { listings } from "@/db/schema";
+import { listingAgentHiddenSql } from "@/lib/agents/hidden";
 import { formatStreet } from "@/lib/format";
 import { listingContact } from "@/lib/listings/attribution-contact";
 import {
@@ -251,6 +252,7 @@ async function walkedPins(
       listAgentMlsId: sql<string | null>`(
         select a.mls_agent_id from agents a where a.id = "listings"."list_agent_id"
       )`,
+      listAgentHidden: listingAgentHiddenSql(),
       company: listings.isCompanyListing,
       fromFeed: listings.fromFeed,
     })
@@ -309,6 +311,8 @@ type PinRow = {
   attributionEmail: string | null;
   listAgentId: string | null;
   listAgentMlsId: string | null;
+  /** The listing's agent is hidden (src/config/hidden-agents.ts): the office contact instead. */
+  listAgentHidden: boolean;
   company: boolean;
   fromFeed: boolean;
 };
@@ -356,6 +360,7 @@ export async function locationPins(
       "listings"."attribution_email" as "attributionEmail",
       "listings"."list_agent_id" as "listAgentId",
       (select a.mls_agent_id from agents a where a.id = "listings"."list_agent_id") as "listAgentMlsId",
+      ${listingAgentHiddenSql()} as "listAgentHidden",
       "listings"."from_feed" as "fromFeed"
     from top join ${listings} on "listings"."id" = top."id"
     order by ${order}

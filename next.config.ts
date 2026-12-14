@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { hiddenAgents } from "./src/config/hidden-agents";
 import {
   HERO_EXTRA_WIDTHS,
   PHOTO_CACHE_SECONDS,
@@ -56,6 +57,15 @@ const nextConfig: NextConfig = {
   experimental: {
     // Enables `forbidden()` for role-gated pages (renders app/forbidden.tsx with a 403).
     authInterrupts: true,
+  },
+  /**
+   * Hidden agents' photos (src/config/hidden-agents.ts) are a 301 to /agents: files in
+   * public/, which the proxy never sees (its matcher skips /team), and redirects come first.
+   */
+  async redirects() {
+    return hiddenAgents.flatMap((a) =>
+      a.photoPaths.map((source) => ({ source, destination: "/agents", statusCode: 301 })),
+    );
   },
   async headers() {
     return [

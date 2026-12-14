@@ -3,6 +3,7 @@ import { cache } from "react";
 import { db } from "@/db";
 import { agents, listings } from "@/db/schema";
 import { displayAgentEmail } from "@/lib/agents/display-email";
+import { agentNotHiddenSql } from "@/lib/agents/hidden";
 import { publicListing } from "@/lib/listings/visibility";
 import { soldWithin } from "@/lib/search/query";
 
@@ -28,7 +29,8 @@ export async function getAgents() {
       )`,
     })
     .from(agents)
-    .where(eq(agents.isActive, true))
+    // Hidden agents (src/config/hidden-agents.ts) are on no public page.
+    .where(and(eq(agents.isActive, true), agentNotHiddenSql()))
     .orderBy(asc(agents.sortOrder), asc(agents.name));
   return rows.map((a) => ({ ...a, email: displayAgentEmail(a) }));
 }
@@ -37,7 +39,7 @@ export const getAgentBySlug = cache(async (slug: string) => {
   const [agent] = await db
     .select()
     .from(agents)
-    .where(and(eq(agents.slug, slug), eq(agents.isActive, true)))
+    .where(and(eq(agents.slug, slug), eq(agents.isActive, true), agentNotHiddenSql()))
     .limit(1);
   if (!agent) return null;
   // The page and its JSON-LD show the firm's fixed email for this agent, if any.

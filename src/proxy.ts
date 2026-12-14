@@ -1,6 +1,7 @@
 import { getSessionCookie } from "better-auth/cookies";
 import { NextResponse, type NextRequest } from "next/server";
 import { db } from "@/db";
+import { hiddenAgentRedirect } from "@/lib/agents/hidden";
 import { isListingDataPath, parseIpList } from "@/lib/anti-scraping";
 import { proxyUser } from "@/lib/auth/proxy-session";
 import { crawlerVerifier } from "@/lib/crawler-verify";
@@ -22,13 +23,15 @@ import { vercelAliasRedirect } from "@/lib/vercel-alias-redirect";
 
 /**
  * Runs on every request except Next's own files and a few public images (see
- * `config.matcher`). First the alias redirect, then the preview gate, then four jobs, by path:
+ * `config.matcher`). First the alias redirect, then the preview gate, then five jobs, by path:
  *
  * - Alias redirect (src/lib/vercel-alias-redirect.ts): a page load on the production alias,
  *   adams-realty-website.vercel.app, is a 301 to the same path and query on adamsrealtyga.com.
  * - Preview gate (src/lib/preview-gate.ts), only while PREVIEW_PASSWORD is set:
  *   visitors who haven't entered the password get the coming-soon page (page
  *   loads) or a 401 (everything else). No database: a cookie and an HMAC.
+ * - Hidden agents (src/config/hidden-agents.ts): a page load of their profile is a 301 to
+ *   /agents (`hiddenAgentRedirect`, no database).
  * - Listing data (search, listing pages, the location API): anti-scraping
  *   (src/lib/listing-guard.ts, policy in src/lib/anti-scraping.ts).
  *   Self-declared HTTP libraries get a 403; each client IP (or signed-in
@@ -53,9 +56,9 @@ import { vercelAliasRedirect } from "@/lib/vercel-alias-redirect";
  * - Demo-data mode (src/lib/demo-mode.ts): `X-Robots-Tag: noindex` on the
  *   pages that show sample data.
  *
- * The four jobs only act on their own paths (the listing paths, GONE_PATH, GONE_VIEW_PATH,
- * ACCOUNT_PATHS, DEMO_CONTENT_PATHS); every other request passes through them
- * untouched and without a database call.
+ * The five jobs only act on their own paths (hidden agents' profiles, the listing paths,
+ * GONE_PATH, GONE_VIEW_PATH, ACCOUNT_PATHS, DEMO_CONTENT_PATHS); every other request passes
+ * through them untouched and without a database call.
  */
 
 const deps: GuardDeps = {
@@ -100,6 +103,8 @@ function gated(response: NextResponse): NextResponse {
 }
 
 async function route(request: NextRequest, path: string): Promise<NextResponse> {
+  const hiddenAgent = hiddenAgentRedirect(request);
+  if (hiddenAgent) return NextResponse.redirect(hiddenAgent, 301);
   if (isListingDataPath(path)) {
     return (
       (await guardListingData(request, deps)) ??

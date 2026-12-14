@@ -30,6 +30,7 @@ const row = {
   attributionEmail: "andrea.adamsreatly@gmail.com",
   listAgentId: null,
   listAgentMlsId: "ANDEREGGAA",
+  listAgentHidden: false,
   company: true,
   fromFeed: true,
 };
@@ -42,6 +43,19 @@ describe("toPins", () => {
     ]);
     expect(mine.attributionEmail).toBe("contracts.adamsrealty@gmail.com");
     expect(other.attributionEmail).toBe("jane@brokerage.com");
+  });
+
+  it("gives a hidden agent's listing the office contact, never the feed's", () => {
+    const [hidden] = toPins([
+      {
+        ...row,
+        attributionPhone: "7065550199",
+        attributionEmail: "agent@example.com",
+        listAgentHidden: true,
+      },
+    ]);
+    expect(hidden.attributionPhone).toBe("706-246-0053");
+    expect(hidden.attributionEmail).toBe("contracts.adamsrealty@gmail.com");
   });
 
   it("names another firm's office by its looked-up name, else its MLS office ID", () => {

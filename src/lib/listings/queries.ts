@@ -11,6 +11,7 @@ import {
   places,
   savedListings,
 } from "@/db/schema";
+import { isHiddenAgent } from "@/lib/agents/hidden";
 import { firmAreaCondition } from "@/lib/areas/firm-area";
 import {
   canonicalCountySql,
@@ -64,7 +65,7 @@ export const getListingBySlug = cache(async (slug: string) => {
   const { source } = row;
   if (!canShowDetails(listing)) return null;
 
-  const [media, opens, events, agent] = await Promise.all([
+  const [media, opens, events, listAgent] = await Promise.all([
     db
       .select()
       .from(listingMedia)
@@ -89,9 +90,19 @@ export const getListingBySlug = cache(async (slug: string) => {
           .then((r) => r[0] ?? null)
       : Promise.resolve(null),
   ]);
+  // A hidden agent's listing (src/config/hidden-agents.ts) stays up but names no agent: the
+  // page shows the office instead, and listingContact the office's contact.
+  const listAgentHidden =
+    isHiddenAgent({ name: listing.listAgentName }) || (!!listAgent && isHiddenAgent(listAgent));
 
   return {
-    listing,
+    listing: {
+      ...listing,
+      listAgentHidden,
+      ...(listAgentHidden
+        ? { listAgentName: null, listAgentPhone: null, listAgentEmail: null }
+        : {}),
+    },
     media: primaryPhotoOnly(listing) ? media.filter((m) => m.kind === "photo").slice(0, 1) : media,
     source: {
       id: source.id,
@@ -103,7 +114,7 @@ export const getListingBySlug = cache(async (slug: string) => {
     },
     openHouses: opens,
     events,
-    agent,
+    agent: listAgentHidden ? null : listAgent,
   };
 });
 
