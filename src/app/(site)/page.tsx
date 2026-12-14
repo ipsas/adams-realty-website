@@ -360,9 +360,15 @@ export default async function HomePage() {
               </LinkButton>
             }
           />
-          <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-5">
+          {/* A 2/3/5-column grid as flex-wrap, so a short last row sits centered. The +0.001px:
+              Chrome computes a third of 100% a hair low and would drop 1/64px from each card. */}
+          <div className="flex flex-wrap justify-center gap-6">
             {agents.slice(0, 5).map((a) => (
-              <Link key={a.id} href={`/agents/${a.slug}`} className="group">
+              <Link
+                key={a.id}
+                href={`/agents/${a.slug}`}
+                className="group w-[calc((100%-1.5rem)/2)] sm:w-[calc((100%-3rem)/3+0.001px)] lg:w-[calc((100%-6rem)/5)]"
+              >
                 <div className="aspect-[4/5] overflow-hidden rounded-[var(--radius-card)] bg-sunken">
                   <Avatar
                     src={a.photoUrl}

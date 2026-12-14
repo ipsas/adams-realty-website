@@ -38,9 +38,15 @@ export default async function AgentsPage() {
       </div>
       {/* Two across on phones, like the about page, so a team without photos yet isn't a column
           of full-width initials; the whole team in one row on desktop. */}
-      <div className="mt-12 grid grid-cols-2 gap-x-4 gap-y-10 sm:grid-cols-3 sm:gap-x-6 sm:gap-y-12 lg:grid-cols-5">
+      {/* A 2/3/5-column grid as flex-wrap, so a short last row sits centered. The +0.001px:
+          Chrome computes a third of 100% a hair low and would drop 1/64px from each card. */}
+      <div className="mt-12 flex flex-wrap justify-center gap-x-4 gap-y-10 sm:gap-x-6 sm:gap-y-12">
         {agents.map((a) => (
-          <Link key={a.id} href={`/agents/${a.slug}`} className="group min-w-0">
+          <Link
+            key={a.id}
+            href={`/agents/${a.slug}`}
+            className="group w-[calc((100%-1rem)/2)] min-w-0 sm:w-[calc((100%-3rem)/3+0.001px)] lg:w-[calc((100%-6rem)/5)]"
+          >
             <div className="aspect-[4/5] overflow-hidden rounded-[var(--radius-card)] bg-sunken">
               <Avatar
                 src={a.photoUrl}
