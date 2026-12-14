@@ -4,6 +4,7 @@ import { AreaBreadcrumb } from "@/components/areas/area-breadcrumb";
 import { AreaHomes } from "@/components/areas/area-homes";
 import { Container } from "@/components/ui/section";
 import { findArea, type Area } from "@/config/areas";
+import { townGuideHref } from "@/lib/areas/links";
 import { getAreaFeaturedListing, getAreaListingCount, getAreaListings } from "@/lib/areas/queries";
 import { areaGrid } from "@/lib/areas/stats";
 import { parseGoneSlug } from "@/lib/listings/gone-slug";
@@ -26,7 +27,7 @@ export default async function ListingGonePage(props: PageProps<"/listing-gone-vi
     <>
       {area && (
         <Container className="pt-3 sm:pt-5">
-          <AreaBreadcrumb areaName={area.name} />
+          <AreaBreadcrumb areaName={area.name} href={townGuideHref(area.name)} />
         </Container>
       )}
       <div
