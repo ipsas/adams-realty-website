@@ -16,7 +16,7 @@ import { Photo } from "@/components/ui/photo";
 import { Container } from "@/components/ui/section";
 import { areaHref, areaRegions, areas, countyLabel, type Area } from "@/config/areas";
 import { site } from "@/config/site";
-import { NEARBY_GUIDES_HEADING, nearbyAreas } from "@/lib/areas/nearby";
+import { NEARBY_GUIDES_HEADING, nearbyAreas, withExtraNearby } from "@/lib/areas/nearby";
 import { cn } from "@/lib/cn";
 import {
   getAreaAgents,
@@ -86,10 +86,14 @@ export default async function AreaGuidePage(props: PageProps<"/areas/[slug]">) {
         areas.filter((a) => a.region === r.id && a.slug !== area.slug).slice(0, 3),
       );
   // The nearest guides in any region, so links cross county lines.
-  const nearby = nearbyAreas(
+  const nearby = withExtraNearby(
     area,
+    nearbyAreas(
+      area,
+      areas,
+      related.map((a) => a.slug),
+    ),
     areas,
-    related.map((a) => a.slug),
   );
 
   return (
