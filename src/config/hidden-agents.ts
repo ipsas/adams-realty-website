@@ -37,3 +37,25 @@ export const hiddenAgents: readonly HiddenAgent[] = [
     photoPaths: ["/team/erika-lane.webp"],
   },
 ];
+
+/**
+ * Dashboard logins turned off, whatever the user's role or password. Applied by
+ * src/lib/auth/blocked-login.ts to the user linked (agents.user_id) to a matching agents row,
+ * matched as hiddenAgents are (slug, MLS agent ID in any case, or name):
+ *
+ * - Signing in (password or Google) is refused with Better Auth's own "Invalid email or
+ *   password", and no session is created by any path.
+ * - Any session they already have is ended on its next use and read as signed out, so every
+ *   dashboard page sends them to sign-in.
+ * - A password reset sends no email (the form still gives its usual answer), and a link sent
+ *   earlier is refused as invalid. Their password is never changed.
+ *
+ * Code only: no user, account or agents row is changed, so deleting an entry turns that
+ * login back on with the same email and password. Separate from hiddenAgents: either list
+ * can be changed without the other.
+ */
+export type BlockedLogin = Pick<HiddenAgent, "slug" | "names" | "mlsAgentIds">;
+
+export const dashboardLoginBlocks: readonly BlockedLogin[] = [
+  { slug: "erika-lane", mlsAgentIds: ["NORRISERIKA"], names: ["Erika Lane", "Erika Norris"] },
+];
