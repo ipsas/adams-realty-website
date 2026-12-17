@@ -28,8 +28,6 @@ describe("parseGoneSlug", () => {
     ["4926-elberton-highway-hartwell-ga-30643-0h62kuh", "hartwell", true],
     ["751-leila-lane-lawrenceville-ga-30046-1yxul02", "lawrenceville", false],
     ["4807-clarkstone-drive-flowery-branch-ga-30542-1gtdydn", "flowery-branch", true],
-    // A section of the Braselton guide, with no page of its own.
-    ["161-high-point-drive-hoschton-ga-30548-0axicow", "hoschton", false],
     ["395-s-elm-street-commerce-ga-30529-0wiehjh", "commerce", true],
     ["853-scales-road-suwanee-ga-30024-02pv1sc", "suwanee", false],
     ["1504-magnolia-ct-canon-ga-30520-17c6dgn", "canon", true],
@@ -38,6 +36,40 @@ describe("parseGoneSlug", () => {
   ])("%s", (slug, town, hasGuide) => {
     expect(areas.some((a) => a.slug === town)).toBe(hasGuide);
     expect(parseGoneSlug(slug)).toEqual({ town: hasGuide ? town : null });
+  });
+
+  it("gives Hoschton, a section of the Braselton guide, that guide", () => {
+    expect(areas.some((a) => a.slug === "hoschton")).toBe(false);
+    for (const slug of [
+      "161-high-point-drive-hoschton-ga-30548-0axicow",
+      "hoschton-ga-30548-0abc123",
+      // On streets named for towns with guides of their own.
+      "12-old-jefferson-hoschton-ga-30548-0abc123",
+      "12-flowery-branch-hoschton-ga-30548-0abc123",
+    ]) {
+      expect(parseGoneSlug(slug), slug).toEqual({ town: "braselton" });
+    }
+  });
+
+  it("goes by the town on a street named for Hoschton, and only in Georgia", () => {
+    expect(parseGoneSlug("40-hoschton-street-jefferson-ga-30549-0abc123")?.town).toBe("jefferson");
+    expect(parseGoneSlug("40-old-hoschton-commerce-ga-30529-0abc123")?.town).toBe("commerce");
+    expect(parseGoneSlug("40-old-hoschton-winder-ga-30680-0abc123")).toEqual({ town: null });
+    expect(parseGoneSlug("40-main-st-hoschton-tx-75428-0abc123")).toEqual({ town: null });
+  });
+
+  it("gives a town with no guide, and no guide covering it, none", () => {
+    for (const town of [
+      "norcross",
+      "lawrenceville",
+      "suwanee",
+      "grayson",
+      "loganville",
+      "snellville",
+      "lula",
+    ]) {
+      expect(parseGoneSlug(`12-oak-st-${town}-ga-30000-0abc123`), town).toEqual({ town: null });
+    }
   });
 
   it("finds every town's guide, by its slug, and no lake's", () => {
