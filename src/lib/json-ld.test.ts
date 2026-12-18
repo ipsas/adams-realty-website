@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { areas } from "@/config/areas";
 import { site } from "@/config/site";
 import { emptyStats, groupByRegion } from "@/lib/areas/stats";
+import { searchHeading } from "@/lib/search/heading";
+import { DEFAULT_CRITERIA, listingNoun } from "@/lib/search/params";
 import {
   AGENTS_PAGE_TITLE,
   AREAS_PAGE_TITLE,
@@ -10,6 +12,9 @@ import {
   agentJsonLd,
   agentsCollectionJsonLd,
   areasCollectionJsonLd,
+  HOMES_PAGE_CRUMB,
+  HOMES_PAGE_HEADING,
+  homesCollectionJsonLd,
   organizationId,
   organizationJsonLd,
   parseOfficeHours,
@@ -693,5 +698,189 @@ describe("areasCollectionJsonLd (C11-A2)", () => {
     );
     expect(list.itemListElement.map((i) => i.name)).toEqual(shown.map((g) => g.name));
     expect(areasCollectionJsonLd(areas, base)["@graph"][0].mainEntity.numberOfItems).toBe(21);
+  });
+});
+
+describe("homesCollectionJsonLd (S-1)", () => {
+  const home = (slug: string, addressLine1: string) => ({
+    slug,
+    addressLine1,
+    unitNumber: null as string | null,
+    hideAddress: false,
+  });
+  const listings = [
+    home("412-sycamore-ln-royston-ga-30662-17c6dgn", "412 Sycamore Ln"),
+    { ...home("9-main-st-4b-gainesville-ga-30501-2ab4cde", "9 Main St"), unitNumber: "4B" },
+    { ...home("home-in-hartwell-ga-30643-3fg5hjk", "77 Secret Cove Rd"), hideAddress: true },
+    home("1-adams-way-buford-ga-30518-4lm6npq", "1 Adams Way"),
+  ];
+  const json = homesCollectionJsonLd(listings, base);
+  const [page, crumbs] = json["@graph"];
+  const url = `${base}/homes`;
+
+  it("matches the production output, in key order", () => {
+    const prod = "https://adamsrealtyga.com";
+    expect(serializeJsonLd(homesCollectionJsonLd(listings.slice(0, 2), prod))).toBe(
+      JSON.stringify({
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "CollectionPage",
+            "@id": "https://adamsrealtyga.com/homes#webpage",
+            url: "https://adamsrealtyga.com/homes",
+            name: "Homes for sale in Georgia",
+            isPartOf: { "@id": "https://adamsrealtyga.com/#website" },
+            publisher: { "@id": "https://adamsrealtyga.com/#organization" },
+            breadcrumb: { "@id": "https://adamsrealtyga.com/homes#breadcrumb" },
+            mainEntity: {
+              "@type": "ItemList",
+              numberOfItems: 2,
+              itemListElement: [
+                {
+                  "@type": "ListItem",
+                  position: 1,
+                  url: "https://adamsrealtyga.com/homes/412-sycamore-ln-royston-ga-30662-17c6dgn",
+                  name: "412 Sycamore Ln",
+                },
+                {
+                  "@type": "ListItem",
+                  position: 2,
+                  url: "https://adamsrealtyga.com/homes/9-main-st-4b-gainesville-ga-30501-2ab4cde",
+                  name: "9 Main St #4B",
+                },
+              ],
+            },
+          },
+          {
+            "@type": "BreadcrumbList",
+            "@id": "https://adamsrealtyga.com/homes#breadcrumb",
+            itemListElement: [
+              {
+                "@type": "ListItem",
+                position: 1,
+                name: "Adams Realty",
+                item: "https://adamsrealtyga.com",
+              },
+              {
+                "@type": "ListItem",
+                position: 2,
+                name: "Homes for sale",
+                item: "https://adamsrealtyga.com/homes",
+              },
+            ],
+          },
+        ],
+      }),
+    );
+  });
+
+  it("emits one graph with the CollectionPage and its breadcrumbs", () => {
+    expect(json["@context"]).toBe("https://schema.org");
+    expect(json["@graph"].map((n) => n["@type"])).toEqual(["CollectionPage", "BreadcrumbList"]);
+  });
+
+  it("gives the page its @ids and points at the firm and website", () => {
+    expect(page["@id"]).toBe(`${url}#webpage`);
+    expect(page.url).toBe(url);
+    expect(page.name).toBe("Homes for sale in Georgia");
+    expect(page.isPartOf).toEqual({ "@id": websiteId(base) });
+    expect(page.publisher).toEqual({ "@id": organizationId(base) });
+    expect(page.breadcrumb).toEqual({ "@id": `${url}#breadcrumb` });
+    expect(page.breadcrumb["@id"]).toBe(crumbs["@id"]);
+  });
+
+  it("uses the bare page's own heading, and the phrase it starts with as the breadcrumb", () => {
+    expect(HOMES_PAGE_HEADING).toBe(searchHeading(DEFAULT_CRITERIA));
+    expect(HOMES_PAGE_CRUMB).toBe(listingNoun(DEFAULT_CRITERIA));
+  });
+
+  it("lists each card's absolute URL and street line, in input order, numbered from 1", () => {
+    expect(page.mainEntity["@type"]).toBe("ItemList");
+    expect(page.mainEntity.numberOfItems).toBe(listings.length);
+    expect(page.mainEntity.itemListElement).toEqual([
+      {
+        "@type": "ListItem",
+        position: 1,
+        url: `${url}/412-sycamore-ln-royston-ga-30662-17c6dgn`,
+        name: "412 Sycamore Ln",
+      },
+      {
+        "@type": "ListItem",
+        position: 2,
+        url: `${url}/9-main-st-4b-gainesville-ga-30501-2ab4cde`,
+        name: "9 Main St #4B",
+      },
+      {
+        "@type": "ListItem",
+        position: 3,
+        url: `${url}/home-in-hartwell-ga-30643-3fg5hjk`,
+        name: "Address withheld by seller",
+      },
+      {
+        "@type": "ListItem",
+        position: 4,
+        url: `${url}/1-adams-way-buford-ga-30518-4lm6npq`,
+        name: "1 Adams Way",
+      },
+    ]);
+  });
+
+  it("follows the cards' order rather than sorting", () => {
+    const reversed = homesCollectionJsonLd([...listings].reverse(), base)["@graph"][0].mainEntity;
+    expect(reversed.itemListElement.map((i) => i.position)).toEqual([1, 2, 3, 4]);
+    expect(reversed.itemListElement.map((i) => i.url)).toEqual(
+      [...listings].reverse().map((l) => `${url}/${l.slug}`),
+    );
+  });
+
+  it("never names a withheld address, its unit included", () => {
+    const hidden = { ...listings[2], unitNumber: "12" };
+    const out = serializeJsonLd(homesCollectionJsonLd([hidden], base));
+    expect(out).toContain("Address withheld by seller");
+    expect(out).not.toMatch(/Secret Cove|77 |#12/);
+  });
+
+  it("carries nothing else of the cards: no price, status, date or office", () => {
+    const cards = listings.map((l) => ({
+      ...l,
+      listPrice: 350000,
+      status: "active",
+      listDate: "2026-11-02",
+      listOfficeName: "Some Other Realty",
+    }));
+    const out = homesCollectionJsonLd(cards, base);
+    expect(out).toEqual(json);
+    expect(serializeJsonLd(out)).not.toMatch(/350000|active|2026-11-02|Some Other Realty/);
+  });
+
+  it("has a two-step breadcrumb from the home page, like /areas", () => {
+    expect(crumbs).toEqual({
+      "@type": "BreadcrumbList",
+      "@id": `${url}#breadcrumb`,
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: site.name, item: base },
+        { "@type": "ListItem", position: 2, name: "Homes for sale", item: url },
+      ],
+    });
+  });
+
+  it("has no sameAs and no duplicate @ids, and round-trips", () => {
+    const out = serializeJsonLd(json);
+    expect(out).not.toContain("sameAs");
+    const ids = json["@graph"].map((n) => n["@id"]);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(JSON.parse(out)).toEqual(json);
+  });
+
+  it("handles a page with no cards (a search that timed out)", () => {
+    expect(homesCollectionJsonLd([], base)["@graph"][0].mainEntity).toEqual({
+      "@type": "ItemList",
+      numberOfItems: 0,
+      itemListElement: [],
+    });
+  });
+
+  it("gives the same output for a trailing-slash base", () => {
+    expect(homesCollectionJsonLd(listings, `${base}/`)).toEqual(json);
   });
 });

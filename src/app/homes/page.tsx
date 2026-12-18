@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { SearchView, type EmptyHelp } from "@/components/search/search-view";
+import { HomesCollectionJsonLd } from "@/components/seo/json-ld";
 import { site } from "@/config/site";
 import { db } from "@/db";
 import { getSession } from "@/lib/auth/session";
@@ -90,26 +91,32 @@ export default async function SearchPage(props: PageProps<"/homes">) {
   const from = criteria.bounds && !criteria.q ? parseFromParam(raw) : undefined;
 
   return (
-    <SearchView
-      criteria={criteria}
-      heading={searchHeading(criteria, scope)}
-      place={
-        hasLocation(criteria)
-          ? (scope.town ?? scope.county ?? lakeName(criteria.q) ?? criteria.q)
-          : undefined
-      }
-      from={from}
-      items={results.items}
-      total={results.total}
-      pageCount={results.pageCount}
-      incomplete={incomplete}
-      pins={pins}
-      maxPins={MAX_PINS}
-      signedIn={!!session}
-      emptyHelp={!incomplete && results.total === 0 ? await emptyHelp(criteria, scope) : undefined}
-      mlsDisclaimer={mlsDisclaimer(lastSynced)}
-      bedOnMainUpdating={bedOnMainUpdating}
-    />
+    <>
+      {/* Only on the indexed page: a filtered, sorted or paged search is noindex. */}
+      {serializeCriteria(criteria).size === 0 && <HomesCollectionJsonLd listings={results.items} />}
+      <SearchView
+        criteria={criteria}
+        heading={searchHeading(criteria, scope)}
+        place={
+          hasLocation(criteria)
+            ? (scope.town ?? scope.county ?? lakeName(criteria.q) ?? criteria.q)
+            : undefined
+        }
+        from={from}
+        items={results.items}
+        total={results.total}
+        pageCount={results.pageCount}
+        incomplete={incomplete}
+        pins={pins}
+        maxPins={MAX_PINS}
+        signedIn={!!session}
+        emptyHelp={
+          !incomplete && results.total === 0 ? await emptyHelp(criteria, scope) : undefined
+        }
+        mlsDisclaimer={mlsDisclaimer(lastSynced)}
+        bedOnMainUpdating={bedOnMainUpdating}
+      />
+    </>
   );
 }
 

@@ -4,6 +4,8 @@ import {
   agentJsonLd,
   agentsCollectionJsonLd,
   areasCollectionJsonLd,
+  type HomesListItem,
+  homesCollectionJsonLd,
   organizationJsonLd,
   sellPageJsonLd,
   serializeJsonLd,
@@ -51,4 +53,9 @@ export function AreasCollectionJsonLd({
   areas: readonly { slug: string; name: string }[];
 }) {
   return <JsonLd data={areasCollectionJsonLd(areas, env.NEXT_PUBLIC_SITE_URL)} />;
+}
+
+/** The bare homes search as a schema.org CollectionPage listing the cards it shows (/homes). */
+export function HomesCollectionJsonLd({ listings }: { listings: readonly HomesListItem[] }) {
+  return <JsonLd data={homesCollectionJsonLd(listings, env.NEXT_PUBLIC_SITE_URL)} />;
 }

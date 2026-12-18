@@ -11,6 +11,7 @@
 import { telHref } from "@/components/content/contact";
 import { type Area, areaHref } from "@/config/areas";
 import { site } from "@/config/site";
+import { formatStreet } from "@/lib/format";
 import { OG_DEFAULT_IMAGE } from "@/lib/og";
 
 export type OpeningHours = { dayOfWeek: readonly string[]; opens: string; closes: string };
@@ -191,6 +192,23 @@ export type AreasCollectionJsonLd = {
     { "@type": "BreadcrumbList"; "@id": string; itemListElement: BreadcrumbItem[] },
   ];
 };
+
+/** The /homes breadcrumb: the phrase its heading starts with (`listingNoun`). */
+export const HOMES_PAGE_CRUMB = "Homes for sale";
+
+/** The bare /homes page's heading (`searchHeading` with no filters), its CollectionPage name. */
+export const HOMES_PAGE_HEADING = `${HOMES_PAGE_CRUMB} in ${site.coverage.name}`;
+
+/** Structural subset of a listing card the /homes builder reads; `ListingCardData` satisfies it. */
+export type HomesListItem = {
+  slug: string;
+  addressLine1: string;
+  unitNumber: string | null;
+  hideAddress: boolean;
+};
+
+/** The same two nodes as /areas, about /homes. */
+export type HomesCollectionJsonLd = AreasCollectionJsonLd;
 
 /** JSON for a `<script type="application/ld+json">`; escaping "<" keeps any text from closing the tag. */
 export function serializeJsonLd(data: unknown): string {
@@ -523,6 +541,52 @@ export function areasCollectionJsonLd(
         itemListElement: [
           { "@type": "ListItem", position: 1, name: settings.name, item: base },
           { "@type": "ListItem", position: 2, name: AREAS_PAGE_TITLE, item: url },
+        ],
+      },
+    ],
+  };
+}
+
+/**
+ * The bare /homes page as a CollectionPage whose ItemList links each listing card (in the order the
+ * page shows them), plus its breadcrumbs. Only each listing's URL and the street line its card
+ * shows, so a withheld address stays withheld: no prices, statuses, dates or search totals.
+ */
+export function homesCollectionJsonLd(
+  listings: readonly HomesListItem[],
+  baseUrl: string,
+  settings: Pick<FirmSettings, "name"> = site,
+): HomesCollectionJsonLd {
+  const base = trimSlash(baseUrl);
+  const url = `${base}/homes`;
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "CollectionPage",
+        "@id": `${url}#webpage`,
+        url,
+        name: HOMES_PAGE_HEADING,
+        isPartOf: { "@id": websiteId(baseUrl) },
+        publisher: { "@id": organizationId(baseUrl) },
+        breadcrumb: { "@id": `${url}#breadcrumb` },
+        mainEntity: {
+          "@type": "ItemList",
+          numberOfItems: listings.length,
+          itemListElement: listings.map((l, i) => ({
+            "@type": "ListItem",
+            position: i + 1,
+            url: absolute(baseUrl, `/homes/${l.slug}`),
+            name: formatStreet(l),
+          })),
+        },
+      },
+      {
+        "@type": "BreadcrumbList",
+        "@id": `${url}#breadcrumb`,
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: settings.name, item: base },
+          { "@type": "ListItem", position: 2, name: HOMES_PAGE_CRUMB, item: url },
         ],
       },
     ],
