@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { CORRIDOR_SLUGS } from "../src/config/corridor";
+import { facets } from "../src/config/facets";
 
 /**
  * robots.txt names one sitemap index, /sitemap.xml (src/lib/seo/sitemaps.ts): a file per class of
@@ -80,6 +81,34 @@ test("only the corridor's guides are in the sitemap, on /areas and indexable", a
   for (const guide of guides) expect(await robotsMeta(page, guide), guide).toBeNull();
   for (const other of ["/areas/royston", "/areas/lavonia", "/areas/hartwell", "/places"]) {
     expect(await robotsMeta(page, other), other).toBe("noindex, follow");
+  }
+});
+
+test("the facet and school sitemaps hold exactly the facet pages that are indexable", async ({
+  page,
+  request,
+}) => {
+  const listed = [
+    ...(await sitemapPaths(request, "/sitemaps/facets.xml")),
+    ...(await sitemapPaths(request, "/sitemaps/schools.xml")),
+  ];
+  for (const { path: p } of facets) {
+    expect(await robotsMeta(page, p), p).toBe(listed.includes(p) ? null : "noindex, follow");
+    await expect(page.locator('link[rel="canonical"]'), p).toHaveAttribute(
+      "href",
+      new RegExp(`${p}$`),
+    );
+  }
+  expect(listed.filter((p) => !facets.some((f) => f.path === p))).toEqual([]);
+  // The seed has land in the corridor, so at least one is indexable; a query string undoes that.
+  expect(listed.length).toBeGreaterThan(0);
+  expect(await robotsMeta(page, `${listed[0]}?page=2`)).toBe("noindex, follow");
+  for (const missing of [
+    "/areas/royston/no-hoa",
+    "/areas/sugar-hill/5-acres-plus",
+    "/schools/other",
+  ]) {
+    expect((await request.get(missing)).status(), missing).toBe(404);
   }
 });
 

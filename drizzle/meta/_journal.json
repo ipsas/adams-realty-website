@@ -218,6 +218,13 @@
       "when": 1797097599266,
       "tag": "0030_listings_slug_hash_idx",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797715537445,
+      "tag": "0031_facet_index_state",
+      "breakpoints": true
     }
   ]
 }

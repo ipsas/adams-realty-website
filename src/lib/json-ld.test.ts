@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { areas } from "@/config/areas";
 import { corridorAreas, CORRIDOR_SLUGS, isCorridorSlug } from "@/config/corridor";
+import { facetAt } from "@/config/facets";
 import { site } from "@/config/site";
 import { emptyStats, groupByRegion } from "@/lib/areas/stats";
 import { searchHeading } from "@/lib/search/heading";
@@ -13,6 +14,7 @@ import {
   agentJsonLd,
   agentsCollectionJsonLd,
   areasCollectionJsonLd,
+  facetJsonLd,
   HOMES_PAGE_CRUMB,
   HOMES_PAGE_HEADING,
   homesCollectionJsonLd,
@@ -380,6 +382,50 @@ describe("agentsCollectionJsonLd", () => {
 
   it("gives the same output for a trailing-slash base", () => {
     expect(agentsCollectionJsonLd(agents, `${base}/`)).toEqual(json);
+  });
+});
+
+describe("facetJsonLd", () => {
+  const listings = [
+    { slug: "1-oak-st", addressLine1: "1 Oak St", unitNumber: null, hideAddress: false },
+    { slug: "withheld", addressLine1: "2 Elm St", unitNumber: null, hideAddress: true },
+  ];
+  const graph = (path: string) => facetJsonLd(facetAt(path)!, listings, base)["@graph"];
+
+  it("is a CollectionPage of the firm's site listing the cards, as /homes is", () => {
+    const [page] = graph("/areas/buford/no-hoa");
+    const url = `${base}/areas/buford/no-hoa`;
+    expect(page).toEqual({
+      "@type": "CollectionPage",
+      "@id": `${url}#webpage`,
+      url,
+      name: "No HOA Homes for Sale in Buford, GA",
+      isPartOf: { "@id": websiteId(base) },
+      publisher: { "@id": organizationId(base) },
+      breadcrumb: { "@id": `${url}#breadcrumb` },
+      mainEntity: homesCollectionJsonLd(listings, base)["@graph"][0].mainEntity,
+    });
+    expect(page.mainEntity.itemListElement.map((i) => i.url)).toEqual([
+      `${base}/homes/1-oak-st`,
+      `${base}/homes/withheld`,
+    ]);
+    expect(serializeJsonLd(page)).not.toContain("2 Elm St");
+  });
+
+  it("puts a feature under its guide, and a school under the area guides", () => {
+    const crumbs = (path: string) =>
+      graph(path)[1].itemListElement.map((c) => [c.position, c.name, c.item]);
+    expect(crumbs("/areas/hall-county/10-acres-plus")).toEqual([
+      [1, site.name, base],
+      [2, "Area guides", `${base}/areas`],
+      [3, "Hall County", `${base}/areas/hall-county`],
+      [4, "Homes on 10+ acres", `${base}/areas/hall-county/10-acres-plus`],
+    ]);
+    expect(crumbs("/schools/buford-high-school")).toEqual([
+      [1, site.name, base],
+      [2, "Area guides", `${base}/areas`],
+      [3, "Buford High School", `${base}/schools/buford-high-school`],
+    ]);
   });
 });
 

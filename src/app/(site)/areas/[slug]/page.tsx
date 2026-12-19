@@ -10,6 +10,7 @@ import { AreaJsonLd } from "@/components/areas/area-json-ld";
 import { MlsCredit } from "@/components/content/mls-attribution";
 import { MarketSnapshot } from "@/components/areas/market-snapshot";
 import { RecentSales } from "@/components/areas/recent-sales";
+import { LinkChips } from "@/components/facets/link-chips";
 import { OfficePhoneLink, SecondaryPhones } from "@/components/listings/listing-office-contact";
 import { LinkButton } from "@/components/ui/button";
 import { Photo } from "@/components/ui/photo";
@@ -36,6 +37,7 @@ import {
   SOLD_WINDOW_DAYS,
 } from "@/lib/areas/stats";
 import { env } from "@/lib/env";
+import { getGuideLinks } from "@/lib/facets/pages";
 import { formatPrice, formatStreet } from "@/lib/format";
 import { getCachedAreaGuide } from "@/lib/listings/cached";
 import type { CardRow } from "@/lib/listings/card";
@@ -70,12 +72,13 @@ export default async function AreaGuidePage(props: PageProps<"/areas/[slug]">) {
   const guide = await getCachedAreaGuide((await props.params).slug);
   if (!guide) notFound();
   const { area, stats } = guide;
-  const [newest, poolTotal, featured, sales, agents] = await Promise.all([
+  const [newest, poolTotal, featured, sales, agents, facetLinks] = await Promise.all([
     getAreaListings(area, 9),
     getAreaListingCount(area),
     getAreaFeaturedListing(area),
     getAreaRecentSales(area, 4),
     getAreaAgents(area),
+    isCorridorSlug(area.slug) ? getGuideLinks(area.slug) : null,
   ]);
   const { homes, total } = areaGrid(newest, featured, 8, poolTotal);
   const asOf = new Date();
@@ -239,6 +242,12 @@ export default async function AreaGuidePage(props: PageProps<"/areas/[slug]">) {
 
       {/* Homes for sale */}
       <AreaHomes areaName={area.name} homes={homes} total={total} />
+      {facetLinks && (facetLinks.features.length > 0 || facetLinks.schools.length > 0) && (
+        <Container className="space-y-8 pb-16 sm:pb-20">
+          <LinkChips heading={`${area.name} homes by feature`} links={facetLinks.features} />
+          <LinkChips heading={`${area.name} homes by high school`} links={facetLinks.schools} />
+        </Container>
+      )}
 
       {/* Recently sold + local agents */}
       <section className="pb-16 sm:pb-20">

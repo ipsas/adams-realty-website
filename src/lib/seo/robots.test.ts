@@ -112,7 +112,15 @@ it("demo-data mode keeps every crawler off the sample pages, named or not", () =
   expect(groups()).toHaveLength(1);
   expect(groups()[0].userAgent).toBe("*");
   expect(groups()[0].disallow).toEqual(
-    expect.arrayContaining(["/homes", "/areas", "/places", "/agents", "/dashboard", "/api/"]),
+    expect.arrayContaining([
+      "/homes",
+      "/areas",
+      "/schools",
+      "/places",
+      "/agents",
+      "/dashboard",
+      "/api/",
+    ]),
   );
   expect(robots().sitemap).toBe(`${base}/sitemap.xml`);
 });

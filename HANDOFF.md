@@ -200,7 +200,7 @@ Use your model table: Opus High for the work packages, and Xhigh if one gets stu
       password".
 - [ ] **Launch day: open the site, switch off demo-data mode, then invite Google and Bing.**
       While the site shows sample listings, it tells search engines to stay away from search,
-      listing, area, places and agent pages (`noindex`, `robots.txt` and the sitemaps;
+      listing, area, school, places and agent pages (`noindex`, `robots.txt` and the sitemaps;
       `src/lib/demo-mode.ts`), and the preview password keeps the public out altogether.
       Demo-data mode is on wherever `SEED_DEMO_DATA=1`. Once the real MLS listings are live,
       do both together in Vercel: **remove `PREVIEW_PASSWORD`** and **set

@@ -78,6 +78,14 @@ describe("with the database unreachable", () => {
     expect(xml.match(/<lastmod>/g)).toHaveLength(10);
   });
 
+  it.each(["facets.xml", "schools.xml"])("/sitemaps/%s is empty, uncached", async (name) => {
+    const res = await file(name);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("private, no-store");
+    expect(paths(await res.text())).toEqual([]);
+    expect(error).toHaveBeenCalled();
+  });
+
   it("/sitemaps/pages.xml still has the firm's pages", async () => {
     const res = await file("pages.xml");
     expect(res.status).toBe(200);
@@ -103,7 +111,9 @@ describe("demo-data mode keeps crawlers off the sample data (src/lib/demo-mode.t
     vi.stubEnv("DEMO_DATA_MODE", "on");
     await expect(chunk("0")).rejects.toMatchObject(NOT_FOUND);
     expect(await areas.default()).toEqual([]);
-    expect(paths(await (await file("areas.xml")).text())).toEqual([]);
+    for (const name of ["areas.xml", "facets.xml", "schools.xml"]) {
+      expect(paths(await (await file(name)).text()), name).toEqual([]);
+    }
     expect(paths(await (await index.GET()).text())).toEqual([
       "/sitemaps/pages.xml",
       "/sitemaps/sell.xml",

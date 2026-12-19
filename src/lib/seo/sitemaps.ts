@@ -1,5 +1,7 @@
 import type { MetadataRoute } from "next";
 import { corridorAreas } from "@/config/corridor";
+import { COPY_UPDATED } from "@/config/facet-copy";
+import type { Facet } from "@/config/facets";
 import { emptyStats, guideLastmod, latestLastmod, type AreaSummary } from "@/lib/areas/stats";
 import { demoDataMode } from "@/lib/demo-mode";
 import { env } from "@/lib/env";
@@ -115,14 +117,30 @@ async function areas(): Promise<SitemapFile> {
   };
 }
 
-/** /areas/{place}/{feature}: none yet. Return the indexable ones, dated by their newest listing change. */
-async function facets(): Promise<SitemapFile> {
-  return whole([]);
-}
-
-/** /schools/{slug}: none yet, as `facets`. */
-async function schools(): Promise<SitemapFile> {
-  return whole([]);
+/**
+ * The facet pages of one kind (/areas/{place}/{feature} or /schools/{school}) that may be
+ * indexed right now (src/lib/facets). Each is dated, like a guide, by the later of its copy's
+ * last change and its listings'.
+ */
+async function facetPages(kind: Facet["kind"]): Promise<SitemapFile> {
+  // Demo data: the pages list sample listings.
+  if (demoDataMode()) return whole([]);
+  const base = env.NEXT_PUBLIC_SITE_URL;
+  const indexed = await load(`the ${kind} pages`, async () => {
+    const { getIndexedFacets } = await import("@/lib/facets/pages");
+    return getIndexedFacets();
+  });
+  return {
+    entries: (indexed ?? [])
+      .filter(({ facet }) => facet.kind === kind)
+      .map(({ facet, lastModified }) => ({
+        url: `${base}${facet.path}`,
+        lastModified: latestLastmod([COPY_UPDATED, ...(lastModified ? [lastModified] : [])]),
+        changeFrequency: "daily" as const,
+        priority: 0.6,
+      })),
+    complete: indexed !== null,
+  };
 }
 
 /** /sell, and the /sell/{place} pages once there are any. */
@@ -145,8 +163,8 @@ async function guides(): Promise<SitemapFile> {
 const BUILDERS: Record<SitemapClass, () => Promise<SitemapFile>> = {
   pages,
   areas,
-  facets,
-  schools,
+  facets: () => facetPages("feature"),
+  schools: () => facetPages("school"),
   sell,
   guides,
 };

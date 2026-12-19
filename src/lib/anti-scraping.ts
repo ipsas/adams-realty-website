@@ -107,10 +107,18 @@ export const LIMITS = {
   ],
 } satisfies Record<string, LimitWindow[]>;
 
-/** Routes that serve listing data: search, listing pages and the location API. */
+/** The facet pages (src/config/facets.ts): as many cards as a search page. Any path they could be at. */
+const FACET_PATH = /^\/(areas\/[^/]+|schools)\/./;
+
+/** Routes that serve listing data: search, listing and facet pages, and the location API. */
 export function isListingDataPath(path: string): boolean {
   if (/\.xml$/.test(path)) return false; // sitemaps: slugs only, and crawlers need them
-  return path === "/homes" || path.startsWith("/homes/") || path.startsWith("/api/locations/");
+  return (
+    path === "/homes" ||
+    path.startsWith("/homes/") ||
+    path.startsWith("/api/locations/") ||
+    FACET_PATH.test(path)
+  );
 }
 
 const SCRAPER_UA =

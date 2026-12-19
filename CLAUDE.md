@@ -26,8 +26,10 @@ statements about the firm stay Northeast Georgia. See README.md for setup and AR
   (`isFirmArea`/`offersTours`). No "monthly cost" wording on the home page.
   The company facts in `site.ts` are real (hours, GREC license 6079 and the DMCA agent were
   provided by Adams Realty on 2026-10-02); anything not there is unknown — never invent it.
-- Search engines index only the corridor: the nine places in `src/config/corridor.ts`, their guides
-  and their listings (`isCorridorListing`/`corridorCondition`). Every other guide, `/places` and every
+- Search engines index only the corridor: the nine places in `src/config/corridor.ts`, their guides,
+  their listings (`isCorridorListing`/`corridorCondition`) and the 59 facet pages in
+  `src/config/facets.ts` while they have enough homes (`src/lib/facets/state.ts`). Their copy
+  (`src/config/facet-copy.ts`) is approved wording: don't reword it. Every other guide, `/places` and every
   other listing, the firm's own included, stays 200 with `noindex, follow`, out of the sitemaps
   (`src/lib/seo/sitemaps.ts`) and unlinked as a guide from indexed pages (`corridorGuide`). Don't
   mention Royston or Franklin County in indexed copy outside the footer. Any other town list comes

@@ -23,6 +23,7 @@ const h = vi.hoisted(() => ({
   backfilled: 7,
   recorded: false,
   recordFails: false,
+  facets: [] as Array<Record<string, unknown>>,
   order: [] as string[],
 }));
 vi.mock("@/db", () => ({ db: {} }));
@@ -45,6 +46,14 @@ vi.mock("@/lib/leads/outbox", () => ({
     h.outboxOpts.push(opts);
     if (h.outboxFails) throw new Error("relation email_outbox does not exist");
     return { sent: 0, retry: 0, dead: 0, gone: 0 };
+  },
+}));
+vi.mock("@/lib/facets/state", () => ({
+  // Never throws (src/lib/facets/state.test.ts).
+  refreshFacetIndex: async (opts: Record<string, unknown>) => {
+    h.facets.push(opts);
+    h.order.push("facets");
+    return { changed: 0 };
   },
 }));
 vi.mock("@/lib/email", () => ({ emailConfigured: () => h.configured }));
@@ -130,6 +139,7 @@ beforeEach(() => {
   h.backfilled = 7;
   h.recorded = false;
   h.recordFails = false;
+  h.facets.length = 0;
   h.order.length = 0;
   h.outcomes = [{ source: "gamls", ok: true, result: result() }];
 });
@@ -251,6 +261,17 @@ describe("GET /api/cron/sync", () => {
     expect(await res.json()).toMatchObject({ results: [{ ok: false }] });
   });
 
+  it("recounts the facet pages after every sync, changed or not, within the sync's budget", async () => {
+    const before = Date.now();
+    for (const query of ["", "?purge=1"]) await call(query);
+    h.outcomes = [{ source: "a", ok: false, error: "RESO request failed (503)", changed: false }];
+    await call();
+    expect(h.facets).toHaveLength(3);
+    const deadline = h.facets[0].deadline as number;
+    expect(deadline).toBeGreaterThanOrEqual(before + (maxDuration - 45) * 1000);
+    expect(deadline).toBeLessThanOrEqual(Date.now() + (maxDuration - 45) * 1000);
+  });
+
   it("tries the morning summary after the sync, within the function's limit, and reports it", async () => {
     const before = Date.now();
     const res = await call("?purge=1");
@@ -265,7 +286,8 @@ describe("GET /api/cron/sync", () => {
     const info = vi.spyOn(console, "info").mockImplementation(() => {});
     const before = Date.now();
     for (const query of ["", "?purge=1"]) expect((await call(query)).status).toBe(200);
-    expect(h.order).toEqual(["sync", "backfill", "record", "sync", "backfill", "record"]);
+    const run = ["sync", "facets", "backfill", "record"];
+    expect(h.order).toEqual([...run, ...run]);
     const deadline = h.backfills[0].deadline as number;
     expect(deadline).toBeGreaterThanOrEqual(before + (maxDuration - 45) * 1000);
     expect(deadline).toBeLessThanOrEqual(Date.now() + (maxDuration - 45) * 1000);

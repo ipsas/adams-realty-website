@@ -32,6 +32,11 @@ function pgError(error: unknown): DbErrorFields | undefined {
   );
 }
 
+/** Its SQLSTATE ("42P01"), or a connection error's code ("ECONNREFUSED"); undefined for any other error. */
+export function pgErrorCode(error: unknown): string | undefined {
+  return pgError(error)?.code as string | undefined;
+}
+
 const REDACTED = "[redacted]";
 
 /** What follows `Key (cols)=(values)` in a 23505/23503 detail, when it holds no values. */

@@ -92,6 +92,16 @@ vi.mock("@/lib/areas/queries", () => ({
   },
 }));
 
+vi.mock("@/lib/facets/queries", () => ({
+  getFacetTotals: async () => {
+    count("facets");
+    return [
+      { path: "/areas/buford/no-hoa", count: 4, lastModified: UPDATED, places: [] },
+      { path: "/areas/dacula/no-hoa", count: 0, lastModified: null, places: [] },
+    ];
+  },
+}));
+
 vi.stubEnv("NODE_ENV", "production");
 const cached = await import("./cached");
 
@@ -101,7 +111,7 @@ beforeEach(() => {
 
 describe("cached listing queries", () => {
   it("register under the listings tag with the 15-minute backstop, each under its own key", () => {
-    expect(h.registrations).toHaveLength(8);
+    expect(h.registrations).toHaveLength(9);
     for (const r of h.registrations) {
       expect(r.options).toEqual({ tags: ["listings"], revalidate: 900 });
     }
@@ -155,6 +165,14 @@ describe("cached listing queries", () => {
     expect(photos.get("dacula")).toBeNull();
     // The guide's own page keeps its first one.
     expect((await cached.getCachedAreaGuide("hall-county"))?.stats.photo).toBe("a");
+  });
+
+  it("facet totals: one query, dates revived", async () => {
+    await cached.getCachedFacetTotals();
+    const [buford, dacula] = await cached.getCachedFacetTotals();
+    expect(h.calls).toEqual({ facets: 1 });
+    expect(buford.lastModified).toEqual(UPDATED);
+    expect(dacula.lastModified).toBeNull();
   });
 
   it("area guides: stats cached per slug, unknown slugs null", async () => {

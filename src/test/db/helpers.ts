@@ -11,7 +11,7 @@ import type { NormalizedListing } from "@/lib/mls/types";
 
 export async function resetDb() {
   await db.execute(
-    sql`truncate table listings, data_sources, agents, sync_runs restart identity cascade`,
+    sql`truncate table listings, data_sources, agents, sync_runs, facet_index_state restart identity cascade`,
   );
   await db.execute(sql`refresh materialized view places`);
 }

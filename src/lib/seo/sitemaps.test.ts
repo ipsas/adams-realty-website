@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CORRIDOR_SLUGS, corridorAreas } from "@/config/corridor";
+import { COPY_UPDATED } from "@/config/facet-copy";
+import { facetAt, featureFacets, schoolFacets } from "@/config/facets";
 import { emptyStats, type AreaSummary } from "@/lib/areas/stats";
 
 // Spies, not a factory: sitemapIndex() imports sitemap-query twice at once, and Vitest gives
@@ -7,10 +9,12 @@ import { emptyStats, type AreaSummary } from "@/lib/areas/stats";
 // function used is given a result below.
 vi.mock("@/lib/listings/cached", { spy: true });
 vi.mock("@/lib/listings/sitemap-query", { spy: true });
+vi.mock("@/lib/facets/pages", { spy: true });
 const q = {
   summaries: vi.mocked((await import("@/lib/listings/cached")).getCachedCorridorSummaries),
   agents: vi.mocked((await import("@/lib/listings/sitemap-query")).getSitemapAgents),
   chunks: vi.mocked((await import("@/lib/listings/sitemap-query")).getListingSitemapChunks),
+  facets: vi.mocked((await import("@/lib/facets/pages")).getIndexedFacets),
 };
 const { AREAS_HUB_UPDATED, isSitemapClass, sitemapFile, sitemapIndex } = await import("./sitemaps");
 const { GET } = await import("@/app/sitemaps/[file]/route");
@@ -20,6 +24,11 @@ const DAY = 24 * 60 * 60 * 1000;
 const path = (url: string) => new URL(url).pathname;
 const pathsOf = async (name: Parameters<typeof sitemapFile>[0]) =>
   (await sitemapFile(name)).entries.map((e) => path(e.url));
+const indexed = (path: string, lastModified: Date | null = null) => ({
+  facet: facetAt(path)!,
+  lastModified,
+  places: [],
+});
 const summary = (area: AreaSummary["area"], lastUpdated: Date | null = null): AreaSummary => ({
   area,
   stats: { ...emptyStats(), lastUpdated },
@@ -35,6 +44,9 @@ beforeEach(() => {
     { id: 0, lastModified: new Date("2026-12-18T09:00:00Z") },
     { id: 1, lastModified: null },
   ]);
+  q.facets.mockResolvedValue(
+    [...featureFacets, ...schoolFacets].map((facet) => indexed(facet.path)),
+  );
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -62,8 +74,9 @@ describe("/sitemap.xml", () => {
     const byPath = new Map(entries.map((e) => [path(e.url), e.lastModified]));
     expect(byPath.get("/sitemaps/pages.xml")).toEqual(new Date("2026-11-20T00:00:00Z"));
     expect(byPath.get("/sitemaps/sell.xml")).toBe("2026-12-03");
+    expect(byPath.get("/sitemaps/facets.xml")).toBe(COPY_UPDATED);
     expect(byPath.get("/homes/sitemap/0.xml")).toEqual(new Date("2026-12-18T09:00:00Z"));
-    for (const p of ["/sitemaps/facets.xml", "/sitemaps/guides.xml", "/homes/sitemap/1.xml"]) {
+    for (const p of ["/sitemaps/guides.xml", "/homes/sitemap/1.xml"]) {
       expect(byPath.get(p), p).toBeUndefined();
     }
   });
@@ -120,14 +133,53 @@ describe("the class files", () => {
     ]);
   });
 
-  it("facets, schools and guides: empty until those pages exist", async () => {
-    for (const name of ["facets", "schools", "guides"] as const) {
-      expect(await sitemapFile(name), name).toEqual({ entries: [], complete: true });
+  it("facets and schools: the 36 and 23 pages when all may be indexed", async () => {
+    expect(await pathsOf("facets")).toEqual(featureFacets.map((f) => f.path));
+    expect(await pathsOf("schools")).toEqual(schoolFacets.map((f) => f.path));
+  });
+
+  it("facets and schools: only the pages that may be indexed now", async () => {
+    q.facets.mockResolvedValue([
+      indexed("/areas/buford/no-hoa"),
+      indexed("/schools/dawson-high-school"),
+    ]);
+    expect(await pathsOf("facets")).toEqual(["/areas/buford/no-hoa"]);
+    expect(await pathsOf("schools")).toEqual(["/schools/dawson-high-school"]);
+  });
+
+  it("facets and schools: dated by the later of the copy and the feed's own last change", async () => {
+    const newer = new Date(Date.parse(COPY_UPDATED) + DAY);
+    q.facets.mockResolvedValue([
+      indexed("/areas/buford/no-hoa", newer),
+      indexed("/areas/dacula/no-hoa", new Date(Date.parse(COPY_UPDATED) - DAY)),
+      indexed("/areas/oakwood/no-hoa"),
+    ]);
+    const { entries } = await sitemapFile("facets");
+    expect(entries.map((e) => e.lastModified)).toEqual([newer, COPY_UPDATED, COPY_UPDATED]);
+  });
+
+  it("facets and schools: empty and incomplete, not an error, without the database", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    q.facets.mockRejectedValue(new Error("no database"));
+    for (const name of ["facets", "schools"] as const) {
+      expect(await sitemapFile(name), name).toEqual({ entries: [], complete: false });
     }
   });
 
+  it("facets and schools: empty on demo data, without asking the database", async () => {
+    vi.stubEnv("DEMO_DATA_MODE", "on");
+    for (const name of ["facets", "schools"] as const) {
+      expect(await sitemapFile(name), name).toEqual({ entries: [], complete: true });
+    }
+    expect(q.facets).not.toHaveBeenCalled();
+  });
+
+  it("guides: empty until those pages exist", async () => {
+    expect(await sitemapFile("guides")).toEqual({ entries: [], complete: true });
+  });
+
   it("never have a trailing slash, Royston, Franklin County or another noindex page", async () => {
-    for (const name of ["pages", "areas", "sell"] as const) {
+    for (const name of ["pages", "areas", "facets", "schools", "sell"] as const) {
       for (const { url } of (await sitemapFile(name)).entries) {
         expect(url).not.toMatch(/\/$/);
         expect(url).not.toMatch(/royston|franklin|canon|lavonia|carnesville|hartwell|places/);

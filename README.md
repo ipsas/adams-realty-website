@@ -132,7 +132,7 @@ failure fails the build.
 4. **Your MLS feed** (see below). Until then the site shows fictional demo listings.
    Launch on a fresh database without `SEED_DEMO_DATA`, so no demo data goes live. While
    `SEED_DEMO_DATA=1`, demo-data mode keeps search engines off the sample listings and the
-   guides, places and agent pages that show them; `DEMO_DATA_MODE=off` switches it off
+   guides, school pages, places and agent pages that show them; `DEMO_DATA_MODE=off` switches it off
    (HANDOFF.md, launch checklist).
 5. **Photos.** The demo uses Unsplash images; real listings bring MLS photos.
 

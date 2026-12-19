@@ -18,8 +18,8 @@ import { busyPageHtml, type BusyFor } from "@/lib/busy-page";
 import type { LimitResult, LimitWindow } from "@/lib/rate-limit-db";
 
 /**
- * The anti-scraping guard `proxy.ts` runs on listing data (search, listing
- * pages, the location API). The policy is in ./anti-scraping.ts; this wires
+ * The anti-scraping guard `proxy.ts` runs on listing data (search, listing and
+ * facet pages, the location API). The policy is in ./anti-scraping.ts; this wires
  * it to the request, with its side effects (counting, session lookup, DNS)
  * passed in so tests can drive every branch.
  */

@@ -4,7 +4,7 @@
  * pages list sample listings and stats. In this mode:
  *
  * - `proxy.ts` sends `X-Robots-Tag: noindex` on the pages that show sample
- *   data: search and listing pages, area guides, places and agent pages
+ *   data: search and listing pages, area guides, school pages, places and agent pages
  *   (`isDemoContentPath`);
  * - `robots.txt` disallows those paths;
  * - the sitemaps leave them out (`/sitemap.xml` lists only the files with the
@@ -32,8 +32,8 @@ export function demoDataMode(e: EnvLike = process.env): boolean {
   return e.SEED_DEMO_DATA?.trim() === "1";
 }
 
-/** The sections that show sample data: listings and search, area guides, places, agent pages. */
-export const DEMO_CONTENT_PATHS = ["/homes", "/areas", "/places", "/agents"] as const;
+/** The sections that show sample data: listings and search, area guides, schools, places, agent pages. */
+export const DEMO_CONTENT_PATHS = ["/homes", "/areas", "/schools", "/places", "/agents"] as const;
 
 export function isDemoContentPath(path: string): boolean {
   return DEMO_CONTENT_PATHS.some((p) => path === p || path.startsWith(`${p}/`));

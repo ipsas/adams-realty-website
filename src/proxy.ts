@@ -29,7 +29,7 @@ import { vercelAliasRedirect } from "@/lib/vercel-alias-redirect";
  * - Preview gate (src/lib/preview-gate.ts), only while PREVIEW_PASSWORD is set:
  *   visitors who haven't entered the password get the coming-soon page (page
  *   loads) or a 401 (everything else). No database: a cookie and an HMAC.
- * - Listing data (search, listing pages, the location API): anti-scraping
+ * - Listing data (search, listing and facet pages, the location API): anti-scraping
  *   (src/lib/listing-guard.ts, policy in src/lib/anti-scraping.ts).
  *   Self-declared HTTP libraries get a 403; each client IP (or signed-in
  *   buyer) is rate limited in Postgres, so the limits hold across serverless

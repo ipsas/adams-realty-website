@@ -4,6 +4,7 @@ import { areas as allAreas } from "@/config/areas";
 import { corridorAreas } from "@/config/corridor";
 import { getAreaStats, getCorridorTotals } from "@/lib/areas/queries";
 import { emptyStats, type AreaStats, type AreaSummary } from "@/lib/areas/stats";
+import { getFacetTotals, type FacetTotal } from "@/lib/facets/queries";
 import { LISTINGS_CACHE_SECONDS, LISTINGS_TAG } from "./cache-tags";
 import type { ListingCardData } from "./card";
 import {
@@ -58,6 +59,7 @@ const CARD_DATES: Record<DateKeys<ListingCardData>, true> = {
   removedAt: true,
 };
 const STATS_DATES: Record<DateKeys<AreaStats>, true> = { lastUpdated: true };
+const FACET_DATES: Record<DateKeys<FacetTotal>, true> = { lastModified: true };
 
 function reviveDates<T extends object>(row: T, fields: object): T {
   const out = { ...row } as Record<string, unknown>;
@@ -104,6 +106,13 @@ export const getCachedPlacesIndex = listingsCache("places-index", () => getPlace
 
 /** Homes for sale and sales across the corridor, each counted once (/areas). */
 export const getCachedCorridorTotals = listingsCache("corridor-totals", () => getCorridorTotals());
+
+/** Every facet page's homes for sale, for the sitemaps and the links to those pages. */
+export const getCachedFacetTotals = listingsCache(
+  "facet-totals",
+  () => getFacetTotals(),
+  (totals) => totals.map((t) => reviveDates(t, FACET_DATES)),
+);
 
 /**
  * The corridor's guides with their live stats, in `CORRIDOR_SLUGS` order (/areas, its sitemap

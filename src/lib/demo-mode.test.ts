@@ -20,12 +20,14 @@ describe("demo-data mode", () => {
     expect(demoDataMode({ SEED_DEMO_DATA: "1", DEMO_DATA_MODE: "maybe" })).toBe(true);
   });
 
-  it("covers search and listings, area guides, places and agents, and nothing else", () => {
+  it("covers search and listings, area guides, schools, places and agents, and nothing else", () => {
     for (const p of [
       "/homes",
       "/homes/1-main-st",
       "/areas",
       "/areas/royston",
+      "/areas/gainesville/no-hoa",
+      "/schools/johnson-high-school",
       "/places",
       "/agents",
       "/agents/andrea-anderegg",

@@ -5,6 +5,7 @@ import { isCronAuthorized } from "@/lib/cron-auth";
 import { emailConfigured } from "@/lib/email";
 import { pruneSendCounters } from "@/lib/email-batch";
 import { pruneEmailOutbox } from "@/lib/email-outbox";
+import { refreshFacetIndex } from "@/lib/facets/state";
 import { runLeadDigests } from "@/lib/leads/digest";
 import { retryLeadEmails } from "@/lib/leads/outbox";
 import { LISTINGS_TAG } from "@/lib/listings/cache-tags";
@@ -32,7 +33,9 @@ const BUDGET_MS = (maxDuration - 45) * 1000;
  *   not in the status).
  *
  * After any change (even by a run that then failed), the cached listing data
- * (home page stats, area guides…) is revalidated. 200 when every source
+ * (home page stats, area guides…) is revalidated. Every run then recounts the facet pages
+ * and updates which may be indexed (src/lib/facets/state.ts; best effort, not in the
+ * status). 200 when every source
  * succeeded, stopped partway, or skipped an incremental sync because another
  * run was still going (recorded in sync_runs); 500 if any failed. A purge
  * that can't start because a sync holds the source waits for it, and fails
@@ -77,6 +80,8 @@ export async function GET(request: NextRequest) {
   if (results.some((r) => (r.ok ? r.result.changed : r.changed))) {
     revalidateTag(LISTINGS_TAG, "max");
   }
+  // Every run, not only after changes: a page's 14-day grace ends by the clock. Never throws.
+  await refreshFacetIndex({ deadline: started + BUDGET_MS });
   if (emailConfigured()) {
     await retryLeadEmails({ deadline: started + BUDGET_MS }).catch((e) =>
       console.error(`[cron] email outbox failed: ${describeError(e)}`),

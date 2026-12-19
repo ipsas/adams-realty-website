@@ -10,6 +10,9 @@
  */
 import { telHref } from "@/components/content/contact";
 import { type Area, areaHref } from "@/config/areas";
+import { corridorAreas } from "@/config/corridor";
+import { facetCopy } from "@/config/facet-copy";
+import type { Facet } from "@/config/facets";
 import { site } from "@/config/site";
 import { formatStreet } from "@/lib/format";
 import { OG_DEFAULT_IMAGE } from "@/lib/og";
@@ -207,6 +210,9 @@ export type HomesListItem = {
 
 /** The same two nodes as /areas, about /homes. */
 export type HomesCollectionJsonLd = AreasCollectionJsonLd;
+
+/** The same two nodes as /areas, about a facet page. */
+export type FacetJsonLd = AreasCollectionJsonLd;
 
 /** JSON for a `<script type="application/ld+json">`; escaping "<" keeps any text from closing the tag. */
 export function serializeJsonLd(data: unknown): string {
@@ -561,16 +567,7 @@ export function homesCollectionJsonLd(
         isPartOf: { "@id": websiteId(baseUrl) },
         publisher: { "@id": organizationId(baseUrl) },
         breadcrumb: { "@id": `${url}#breadcrumb` },
-        mainEntity: {
-          "@type": "ItemList",
-          numberOfItems: listings.length,
-          itemListElement: listings.map((l, i) => ({
-            "@type": "ListItem",
-            position: i + 1,
-            url: absolute(baseUrl, `/homes/${l.slug}`),
-            name: formatStreet(l),
-          })),
-        },
+        mainEntity: listingItemList(listings, baseUrl),
       },
       {
         "@type": "BreadcrumbList",
@@ -581,5 +578,62 @@ export function homesCollectionJsonLd(
         ],
       },
     ],
+  };
+}
+
+/**
+ * A facet page (src/config/facets.ts) as a CollectionPage whose ItemList links each listing
+ * card, as /homes does, plus its breadcrumbs. Its name has no live count, like its title.
+ */
+export function facetJsonLd(
+  facet: Facet,
+  listings: readonly HomesListItem[],
+  baseUrl: string,
+  settings: Pick<FirmSettings, "name"> = site,
+): FacetJsonLd {
+  const base = trimSlash(baseUrl);
+  const url = `${base}${facet.path}`;
+  const { name, crumb } = facetCopy(facet);
+  const guide =
+    facet.kind === "feature" ? corridorAreas.find((a) => a.slug === facet.place) : undefined;
+  const crumbs = [
+    { name: settings.name, item: base },
+    { name: AREAS_PAGE_TITLE, item: `${base}/areas` },
+    ...(guide ? [{ name: guide.name, item: absolute(baseUrl, areaHref(guide)) }] : []),
+    { name: crumb, item: url },
+  ];
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "CollectionPage",
+        "@id": `${url}#webpage`,
+        url,
+        name,
+        isPartOf: { "@id": websiteId(baseUrl) },
+        publisher: { "@id": organizationId(baseUrl) },
+        breadcrumb: { "@id": `${url}#breadcrumb` },
+        mainEntity: listingItemList(listings, baseUrl),
+      },
+      {
+        "@type": "BreadcrumbList",
+        "@id": `${url}#breadcrumb`,
+        itemListElement: crumbs.map((c, i) => ({ "@type": "ListItem", position: i + 1, ...c })),
+      },
+    ],
+  };
+}
+
+/** The listing cards a page shows, in order: each one's URL and the street line on its card. */
+function listingItemList(listings: readonly HomesListItem[], baseUrl: string) {
+  return {
+    "@type": "ItemList" as const,
+    numberOfItems: listings.length,
+    itemListElement: listings.map((l, i) => ({
+      "@type": "ListItem" as const,
+      position: i + 1,
+      url: absolute(baseUrl, `/homes/${l.slug}`),
+      name: formatStreet(l),
+    })),
   };
 }

@@ -4,8 +4,17 @@ import Link from "next/link";
 /**
  * "Area guides › Royston", on the guide and on a gone listing's page. With `href` (the gone
  * page's `townGuideHref`) the town links to its guide; without it, it's the current page.
+ * `current` adds the page under the town: "Area guides › Buford › No HOA homes".
  */
-export function AreaBreadcrumb({ areaName, href }: { areaName: string; href?: string | null }) {
+export function AreaBreadcrumb({
+  areaName,
+  href,
+  current,
+}: {
+  areaName: string;
+  href?: string | null;
+  current?: string;
+}) {
   return (
     <nav aria-label="Breadcrumb">
       <ol className="flex items-center gap-1.5 text-sm text-muted">
@@ -29,6 +38,16 @@ export function AreaBreadcrumb({ areaName, href }: { areaName: string; href?: st
           <li aria-current="page" className="truncate text-ink-soft">
             {areaName}
           </li>
+        )}
+        {current && (
+          <>
+            <li aria-hidden>
+              <ChevronRight className="size-3.5 text-faint" />
+            </li>
+            <li aria-current="page" className="truncate text-ink-soft">
+              {current}
+            </li>
+          </>
         )}
       </ol>
     </nav>

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { facets } from "@/config/facets";
 import {
   claimedCrawler,
   clientIp,
@@ -22,11 +23,28 @@ import {
 const headers = (h: Record<string, string>) => new Headers(h);
 
 describe("anti-scraping policy", () => {
-  it("guards search, listing pages and the location API, not sitemaps or other pages", () => {
-    for (const p of ["/homes", "/homes/123-main-st-royston-ga", "/api/locations/suggest"]) {
+  it("guards search, listing and facet pages and the location API, not sitemaps or other pages", () => {
+    for (const p of [
+      "/homes",
+      "/homes/123-main-st-royston-ga",
+      "/api/locations/suggest",
+      ...facets.map((f) => f.path),
+      // Next decodes the slug, so this opens the page too.
+      "/areas/gainesville/no%2Dhoa",
+    ]) {
       expect(isListingDataPath(p), p).toBe(true);
     }
-    for (const p of ["/", "/homes/sitemap/0.xml", "/homesick", "/about", "/api/auth/session"]) {
+    for (const p of [
+      "/",
+      "/homes/sitemap/0.xml",
+      "/homesick",
+      "/about",
+      "/api/auth/session",
+      "/areas",
+      "/areas/gainesville",
+      "/areas/sitemap.xml",
+      "/sitemaps/facets.xml",
+    ]) {
       expect(isListingDataPath(p), p).toBe(false);
     }
   });

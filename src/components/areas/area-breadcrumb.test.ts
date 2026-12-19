@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { AreaBreadcrumb } from "./area-breadcrumb";
 
-const render = (props: { areaName: string; href?: string | null }) =>
+const render = (props: { areaName: string; href?: string | null; current?: string }) =>
   renderToStaticMarkup(createElement(AreaBreadcrumb, props));
 
 const CHEVRON =
@@ -34,6 +34,17 @@ describe("AreaBreadcrumb", () => {
         "</ol></nav>",
     );
     expect(html).not.toContain("aria-current");
+  });
+
+  it("adds the page under the town as the current one", () => {
+    const town = { areaName: "Buford", href: "/areas/buford" };
+    expect(render({ ...town, current: "No HOA homes" })).toBe(
+      render(town).replace(
+        "</ol>",
+        `<li aria-hidden="true">${CHEVRON}</li>` +
+          '<li aria-current="page" class="truncate text-ink-soft">No HOA homes</li></ol>',
+      ),
+    );
   });
 
   // The li's overflow:hidden (truncate) would clip the link's focus outline, drawn 2px outside it.

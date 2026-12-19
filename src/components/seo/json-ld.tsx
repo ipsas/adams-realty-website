@@ -1,9 +1,11 @@
+import type { Facet } from "@/config/facets";
 import { env } from "@/lib/env";
 import {
   type AgentProfile,
   agentJsonLd,
   agentsCollectionJsonLd,
   areasCollectionJsonLd,
+  facetJsonLd,
   type HomesListItem,
   homesCollectionJsonLd,
   organizationJsonLd,
@@ -58,4 +60,15 @@ export function AreasCollectionJsonLd({
 /** The bare homes search as a schema.org CollectionPage listing the cards it shows (/homes). */
 export function HomesCollectionJsonLd({ listings }: { listings: readonly HomesListItem[] }) {
   return <JsonLd data={homesCollectionJsonLd(listings, env.NEXT_PUBLIC_SITE_URL)} />;
+}
+
+/** A facet page as a schema.org CollectionPage listing the cards it shows (/areas/…/no-hoa, /schools/…). */
+export function FacetJsonLd({
+  facet,
+  listings,
+}: {
+  facet: Facet;
+  listings: readonly HomesListItem[];
+}) {
+  return <JsonLd data={facetJsonLd(facet, listings, env.NEXT_PUBLIC_SITE_URL)} />;
 }
