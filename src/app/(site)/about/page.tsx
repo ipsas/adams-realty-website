@@ -9,14 +9,13 @@ import {
 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { addressLines } from "@/components/content/contact";
 import { ContactCta } from "@/components/content/contact-cta";
 import { PageIntro } from "@/components/content/page-intro";
 import { OrganizationJsonLd } from "@/components/seo/json-ld";
 import { Avatar } from "@/components/ui/avatar";
 import { LinkButton } from "@/components/ui/button";
 import { Container, SectionHeading } from "@/components/ui/section";
-import { serviceCounties, site } from "@/config/site";
+import { site } from "@/config/site";
 import { getAgents } from "@/lib/agents/queries";
 import { pageOpenGraph } from "@/lib/og";
 
@@ -117,7 +116,6 @@ const ROUTING = [
 
 export default async function AboutPage() {
   const agents = await getAgents();
-  const based = addressLines(site.address).join(" · ");
   const broker = agents.find((a) => a.name === site.broker.name);
 
   const glance = [
@@ -141,8 +139,10 @@ export default async function AboutPage() {
         site.broker.name
       ),
     },
-    { label: "Office", value: based },
-    { label: "Serving", value: `${site.market.region}, including ${serviceCounties}` },
+    {
+      label: "Serving",
+      value: `${site.market.region}, including ${site.market.focus.city} and ${site.market.focus.lake}`,
+    },
     ...(agents.length > 0
       ? [
           {

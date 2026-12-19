@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { dataSources } from "@/db/schema";
 import { refreshPlaces } from "@/lib/listings/places";
+import { pingChangedListings } from "@/lib/seo/indexnow-listings";
 import { ownOfficeIds } from "./gamls";
 import { OFFICE_MIN_REMAINING_MS, officeLookupStore, refreshOffices } from "./office-lookup";
 import { missingCredentials, ResoWebApiProvider } from "./reso/provider";
@@ -69,7 +70,9 @@ export class SyncFailedError extends SyncError {
  * A live-only source also re-reads the firm's own closed sales (purge and
  * full runs, and incremental ones every 20 hours: OWN_CLOSED_INTERVAL_MS).
  * Afterwards, if anything changed (even in a run that then failed), the
- * autocomplete places are rebuilt. Then, unless it was a purge, the feed's
+ * autocomplete places are rebuilt, and on the live site IndexNow is told about
+ * the corridor listings that were added, repriced, changed status or left
+ * (src/lib/seo/indexnow-listings.ts). Then, unless it was a purge, the feed's
  * Office resource names listings sent without an office name (officeStep).
  * A refused or escalated quarantine emails the admins (./sync-alerts.ts)
  * unless `opts.alert` replaces it. The caller
@@ -113,9 +116,11 @@ async function syncFeed(
   } catch (e) {
     const changed = store.changedListings();
     if (changed) await refreshPlacesQuietly();
+    await pingChangedListings(store.eventfulListings());
     throw new SyncFailedError(e, changed);
   }
   if (result.changed) await refreshPlacesQuietly();
+  await pingChangedListings(store.eventfulListings());
   const fetchOffices = feed?.fetchOffices?.bind(feed);
   const offices = fetchOffices && result.mode !== "purge" ? { sourceId, fetchOffices } : null;
   return { result, offices };

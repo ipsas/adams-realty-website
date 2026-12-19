@@ -7,7 +7,17 @@ describe("townGuideHref", () => {
     expect(townGuideHref("Gainesville")).toBe("/areas/gainesville");
     expect(townGuideHref("Flowery Branch")).toBe("/areas/flowery-branch");
     expect(townGuideHref("flowery-branch")).toBe("/areas/flowery-branch");
-    expect(townGuideHref("ROYSTON")).toBe("/areas/royston");
+    expect(townGuideHref("BUFORD")).toBe("/areas/buford");
+    expect(townGuideHref("Hall County")).toBe("/areas/hall-county");
+  });
+
+  it("is null for a town whose guide isn't indexed (src/config/corridor.ts)", () => {
+    for (const town of ["Royston", "Franklin Springs", "Canon", "Lavonia", "Carnesville"]) {
+      expect(townGuideHref(town), town).toBeNull();
+    }
+    for (const town of ["Commerce", "Jefferson", "Hartwell", "Toccoa"]) {
+      expect(townGuideHref(town), town).toBeNull();
+    }
   });
 
   it("links Hoschton, a section of the Braselton guide, to Braselton", () => {
@@ -40,11 +50,16 @@ describe("placeHref", () => {
   });
 
   it("links a guide town in its own county to the guide", () => {
-    expect(placeHref("Jefferson", "Jackson")).toBe("/areas/jefferson");
+    expect(placeHref("Oakwood", "Hall")).toBe("/areas/oakwood");
+  });
+
+  it("searches for a town whose guide isn't indexed", () => {
+    expect(placeHref("Royston", "Franklin")).toBe(searchHref({ q: "Royston" }));
+    expect(placeHref("Jefferson", "Jackson")).toBe(searchHref({ q: "Jefferson" }));
   });
 
   it("searches for a same-named place in another county", () => {
-    expect(placeHref("Jefferson", "Chatham")).toBe(searchHref({ q: "Jefferson" }));
+    expect(placeHref("Buford", "Chatham")).toBe(searchHref({ q: "Buford" }));
   });
 
   it("searches for a place with no guide", () => {

@@ -10,12 +10,20 @@ import { FEED_GRACE_MS, SyncFailedError, syncAllSources, syncSource } from "./sy
 import type { FeedPosition, ListingProvider, MapResult, NormalizedListing } from "./types";
 
 // The sync end to end against Postgres: syncSource → runSync → the Postgres
-// store → upsertListings, with only the feed faked.
+// store → upsertListings, with only the feed (and the IndexNow ping) faked.
+
+const { pinged } = vi.hoisted(() => ({ pinged: [] as string[][] }));
+vi.mock("@/lib/seo/indexnow-listings", () => ({
+  pingChangedListings: async (ids: string[]) => {
+    pinged.push(ids);
+  },
+}));
 
 type Source = typeof dataSources.$inferSelect;
 let source: Source;
 
 beforeEach(async () => {
+  pinged.length = 0;
   await resetDb();
   source = await createSource();
 });
@@ -222,6 +230,7 @@ describe("syncSource against Postgres", () => {
     expect(error).toBeInstanceOf(SyncFailedError);
     expect(error).toMatchObject({ changed: true, message: "RESO request failed (503)" });
     expect(await placeCount("Testville")).toBe(2);
+    expect(pinged.map((ids) => ids.length)).toEqual([2]);
     const [run] = await runs();
     expect(run).toMatchObject({
       status: "failed",
@@ -229,6 +238,47 @@ describe("syncSource against Postgres", () => {
       error: "RESO request failed (503)",
     });
     expect((await sourceRow()).syncCursorKey).toBe("K000002");
+  });
+
+  it("tells IndexNow which listings were added, repriced, changed status or left, and no others", async () => {
+    const later = (minutes: number) =>
+      new Date(listing(3).sourceModifiedAt!.getTime() + minutes * 60_000);
+    const records = three();
+    const sync = async (mode?: "purge") => {
+      pinged.length = 0;
+      await syncSource(source.id, { mode, provider: feed(records).provider });
+      expect(pinged).toHaveLength(1);
+      const keys = new Map(
+        (await db.select({ id: listings.id, key: listings.listingKey }).from(listings)).map((r) => [
+          r.id,
+          r.key,
+        ]),
+      );
+      return pinged[0].map((id) => keys.get(id)).sort();
+    };
+    expect(await sync()).toEqual(["K000001", "K000002", "K000003"]);
+    expect(await sync()).toEqual([]);
+    // A new price; a new description (not worth a ping); a new status.
+    records[0] = ok(
+      listing(1, { city: "Testville", listPrice: 250_000, sourceModifiedAt: later(1) }),
+    );
+    records[1] = ok(
+      listing(2, { city: "Testville", description: "Now staged.", sourceModifiedAt: later(2) }),
+    );
+    records[2] = ok(
+      listing(3, { city: "Testville", status: "pending", sourceModifiedAt: later(3) }),
+    );
+    expect(await sync()).toEqual(["K000001", "K000003"]);
+    // Left the feed, then back in it.
+    const gone = records.shift()!;
+    expect(await sync("purge")).toEqual(["K000001"]);
+    records.push(gone);
+    expect(await sync()).toEqual(["K000001"]);
+    // Taken off internet display.
+    const optOut: MapResult = { ok: false, listingKey: "K000002", reason: "not_displayable" };
+    skippedAt.set(optOut, later(4).getTime());
+    records.splice(0, 1, optOut);
+    expect(await sync()).toEqual(["K000002"]);
   });
 
   it("records a sync skipped because another run is still going", async () => {

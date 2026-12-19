@@ -66,7 +66,9 @@ export type AreaStats = {
   mix: Record<MixKey, number>;
   /** Photo of the area's featured (else most expensive) home for sale. */
   photo: string | null;
-  /** Most recent change to any listing in the area. */
+  /** `photo` and the next few in that order, so guides that overlap can show different ones. */
+  photos: string[];
+  /** Most recent change to any listing in the area: the MLS's date, else (manual ones) ours. */
   lastUpdated: Date | null;
 };
 
@@ -91,6 +93,7 @@ export function emptyStats(): AreaStats {
     medianSaleToList: null,
     mix: { houses: 0, land: 0, attached: 0, other: 0 },
     photo: null,
+    photos: [],
     lastUpdated: null,
   };
 }

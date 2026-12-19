@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, inArray, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, ne, not, or, sql } from "drizzle-orm";
 import { cache } from "react";
 import { db } from "@/db";
 import {
@@ -11,14 +11,15 @@ import {
   places,
   savedListings,
 } from "@/db/schema";
-import { firmAreaCondition } from "@/lib/areas/firm-area";
+import { UNPROMOTED_TOWNS } from "@/config/corridor";
+import { corridorCondition } from "@/lib/areas/corridor";
 import {
   canonicalCountySql,
   countyKeySpellings,
   normalizedCountySql,
+  normalizedMatch,
   textArray,
 } from "@/lib/areas/match";
-import { areaForSale } from "@/lib/areas/showcase";
 import { formatStreet } from "@/lib/format";
 import { inMarketState } from "@/lib/market-state";
 import {
@@ -167,10 +168,10 @@ export const FEATURED_MIN = 4;
 
 /**
  * Home page "Handpicked by our agents": featured and company listings first,
- * topped up with the newest homes. Only the firm's own listings and homes in
- * its area qualify (`firmAreaCondition`), so a statewide feed never puts
- * another brokerage's Savannah home under our agents' name. The home page
- * hides the section when fewer than FEATURED_MIN qualify.
+ * topped up with the newest homes. Only corridor homes qualify
+ * (`corridorCondition`, inside the firm's area): the home page never promotes a
+ * listing we keep out of search, the firm's own included. The home page hides
+ * the section when fewer than FEATURED_MIN qualify.
  */
 export async function getFeaturedListings(limit = 8) {
   const rows = await selectCards(db)
@@ -179,7 +180,7 @@ export async function getFeaturedListings(limit = 8) {
         publicListing(),
         eq(listings.status, "active"),
         eq(listings.transactionType, "sale"),
-        or(eq(listings.isCompanyListing, true), firmAreaCondition()),
+        corridorCondition(),
       ),
     )
     .orderBy(
@@ -191,6 +192,7 @@ export async function getFeaturedListings(limit = 8) {
   return withPhotos(db, rows);
 }
 
+/** Home page "New on the market": the corridor's newest homes, like `getFeaturedListings`. */
 export async function getNewestListings(limit = 8) {
   const rows = await selectCards(db)
     .where(
@@ -198,6 +200,7 @@ export async function getNewestListings(limit = 8) {
         publicListing(),
         inArray(listings.status, ["active", "coming_soon"]),
         eq(listings.transactionType, "sale"),
+        corridorCondition(),
       ),
     )
     .orderBy(sql`${listings.listDate} desc nulls last`)
@@ -387,30 +390,6 @@ export async function getLocationSuggestions(term: string): Promise<Suggestion[]
 }
 
 /**
- * Towns with the most homes for sale, for the homepage "Towns across…" grid.
- * Grouped by city: in a small-town and rural market the subdivision field is
- * often blank or "None", so it's no use as an area name. Counts the area
- * guides' for-sale pool (`areaForSale`), so junk listings never count; a town
- * with a guide then takes the guide's own numbers (getCachedPopularAreas).
- */
-export async function getPopularAreas(limit = 8) {
-  return db
-    .select({
-      city: listings.city,
-      count: sql<number>`count(*)::int`,
-      medianPrice: sql<number>`percentile_cont(0.5) within group (order by ${listings.listPrice})::int`,
-      photo: sql<
-        string | null
-      >`(array_agg(${listings.primaryPhotoUrl} order by ${listings.isFeatured} desc, ${listings.listPrice} desc))[1]`,
-    })
-    .from(listings)
-    .where(and(publicListing(), areaForSale()))
-    .groupBy(listings.city)
-    .orderBy(sql`count(*) desc`, listings.city)
-    .limit(limit);
-}
-
-/**
  * The for-sale set the default /homes search shows (and `listings_buy_*` indexes cover):
  * commercial property left out, as there (`defaultTypesCondition`).
  */
@@ -460,16 +439,16 @@ export async function getMarketStats() {
 export type CityCount = { city: string; count: number };
 
 /**
- * The cities with the most homes for sale, busiest first: the home page's
- * town chips, computed from the feed rather than a hard-coded list. Each
+ * The cities with the most homes for sale, busiest first: the footer's
+ * towns, computed from the feed rather than a hard-coded list. Each
  * links to `/homes?q=<city>`. Changes only when the feed does, so callers
- * cache it with the other home-page stats.
+ * cache it with the home-page stats. Leaves out `UNPROMOTED_TOWNS`.
  */
 export async function getTopCities(limit = 12): Promise<CityCount[]> {
   return db
     .select({ city: listings.city, count: sql<number>`count(*)::int` })
     .from(listings)
-    .where(forSaleNow())
+    .where(and(forSaleNow(), not(normalizedMatch(listings.city, UNPROMOTED_TOWNS))))
     .groupBy(listings.city)
     .orderBy(sql`count(*) desc`, listings.city)
     .limit(limit);
@@ -492,9 +471,9 @@ export async function getPlacesIndex(): Promise<PlacesIndexCounty[]> {
   // the outer group/order by see one column, not separately bound parameters.
   const forSale = db
     .select({
-      county: sql<string | null>`(case when ${inMarketState()} then ${listings.county} else null end)`.as(
-        "county",
-      ),
+      county: sql<
+        string | null
+      >`(case when ${inMarketState()} then ${listings.county} else null end)`.as("county"),
       city: listings.city,
     })
     .from(listings)

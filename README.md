@@ -63,6 +63,7 @@ email, office hours, GREC firm license, Georgia MLS office ID and DMCA designate
 | `npm run mls:sync`      | Sync MLS feeds now (see _Connecting your MLS_)        |
 | `npm run mls:add-gamls` | Add or activate the Georgia MLS (Bridge) feed         |
 | `npm run check:fees`    | Read-only check of stored HOA fees (below)            |
+| `npm run indexnow:bulk` | Dry run of an IndexNow ping (sends only with --live)  |
 
 `npm run test:e2e` also starts a fake MLS photo host on 127.0.0.1:4010
 (`e2e/fixtures/photo-host.mjs`, full-size 2.5 MB photos) for the photo tests. To measure

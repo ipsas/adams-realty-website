@@ -6,6 +6,7 @@ import { selectCards, withPhotos } from "@/lib/listings/card";
 import { SQFT_PER_ACRE } from "@/lib/listings/land";
 import { publicListing } from "@/lib/listings/visibility";
 import { inMarketState } from "@/lib/market-state";
+import { corridorCondition } from "./corridor";
 import {
   areaCondition,
   areaKeyRows,
@@ -49,7 +50,7 @@ type StatsRow = {
   land: number;
   attached: number;
   other: number;
-  photo: string | null;
+  photos: string[] | null;
   lastUpdated: Date | string | null;
 };
 
@@ -57,7 +58,8 @@ type StatsRow = {
  * Live market stats for any number of areas in one query. Each listing's
  * neighborhood, lake (water_body), city and county are normalized once (only
  * for rows that pass the LIKE prefilter), then hash-joined to one row per
- * (area, key), keeping Georgia listings in the area's counties (or with no county);
+ * (area, key), keeping Georgia listings in the area's counties (or with no county; a
+ * whole-county guide takes every listing in its county);
  * `union` dedupes a listing that matches an area more than one way. A listing counts once per area it
  * belongs to, and medians are true medians. Dates are the market's calendar
  * dates, not the server's. (~0.2s for 50k listings × 20 areas on a laptop;
@@ -102,6 +104,7 @@ export async function getAreaStats(
     rows.filter((r) => r.kind === kind).map((r) => r.key);
   const neighborhoodKeys = keysOf("neighborhood");
   const cityKeys = keysOf("city");
+  const countyKeys = keysOf("county");
 
   const result = await db.execute<StatsRow>(sql`
     with area_keys (slug, kind, key, counties) as (values ${keys}),
@@ -115,7 +118,8 @@ export async function getAreaStats(
       where ${L.removedAt} is null and not ${L.idxHidden} and ${inMarketState()}
         and (lower(${L.neighborhood}) like any(${textArray(prefilterPatterns(neighborhoodKeys))})
           or lower(${L.waterBodyName}) like any(${textArray(prefilterPatterns(neighborhoodKeys))})
-          or lower(${L.city}) like any(${textArray(prefilterPatterns(cityKeys))}))
+          or lower(${L.city}) like any(${textArray(prefilterPatterns(cityKeys))})
+          or lower(${L.county}) like any(${textArray(prefilterPatterns(countyKeys))}))
     ),
     matched as (
       select n.id, k.slug from normalized n
@@ -129,6 +133,9 @@ export async function getAreaStats(
       select n.id, k.slug from normalized n
         join area_keys k on k.kind = 'city' and k.key = n.city
         where n.county is null or n.county = any(k.counties)
+      union
+      select n.id, k.slug from normalized n
+        join area_keys k on k.kind = 'county' and k.key = n.county
     )
     select
       m.slug,
@@ -157,8 +164,8 @@ export async function getAreaStats(
       ${count(sql`${forSale} and ${L.propertyType} in ('townhouse', 'condo')`)} as "attached",
       ${count(sql`${forSale} and ${L.propertyType} not in ('single_family', 'manufactured', 'land', 'farm_ranch', 'townhouse', 'condo')`)} as "other",
       (array_agg(${L.primaryPhotoUrl} order by ${L.isFeatured} desc, ${L.listPrice} desc)
-        filter (where ${forSale} and ${L.primaryPhotoUrl} is not null))[1] as "photo",
-      max(${L.updatedAt}) as "lastUpdated"
+        filter (where ${forSale} and ${L.primaryPhotoUrl} is not null))[1:9] as "photos",
+      max(coalesce(${L.sourceModifiedAt}, ${L.updatedAt})) as "lastUpdated"
     from matched m
     join ${L} on ${L.id} = m.id
     group by m.slug
@@ -184,11 +191,29 @@ export async function getAreaStats(
       medianSoldPrice: r.medianSoldPrice,
       medianSaleToList: r.medianSaleToList === null ? null : Number(r.medianSaleToList),
       mix: { houses: r.houses, land: r.land, attached: r.attached, other: r.other },
-      photo: r.photo,
+      photo: r.photos?.[0] ?? null,
+      photos: r.photos ?? [],
       lastUpdated: r.lastUpdated ? new Date(r.lastUpdated) : null,
     });
   }
   return out;
+}
+
+/**
+ * The corridor's homes for sale and recent sales, each listing counted once. The guides
+ * overlap (a Gainesville home is in Gainesville's and Hall County's), so their own counts
+ * don't add up to this.
+ */
+export async function getCorridorTotals(now: Date = new Date()) {
+  const soldSince = addDays(marketToday(now), -SOLD_WINDOW_DAYS);
+  const [row] = await db
+    .select({
+      forSale: sql<number>`count(*) filter (where ${areaForSale()})::int`,
+      sold: sql<number>`count(*) filter (where ${listings.transactionType} = 'sale' and ${listings.status} = 'closed' and ${listings.closeDate} >= ${soldSince}::date)::int`,
+    })
+    .from(listings)
+    .where(and(publicListing(), corridorCondition()));
+  return row;
 }
 
 /** The homes the guide's for-sale grid draws from. */

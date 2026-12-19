@@ -38,26 +38,3 @@ export function nearbyAreas(
     .slice(0, limit)
     .map((x) => x.a);
 }
-
-/** Guides linked as nearby from a guide (by slug) besides its nearest ones, in this order. */
-export const EXTRA_NEARBY: Readonly<Record<string, readonly string[]>> = {
-  braselton: ["buford", "sugar-hill"],
-};
-
-/**
- * `nearby` followed by `area`'s `extra` guides (looked up in `allAreas`), skipping
- * unknown slugs and guides already in the list. Other guides get `nearby` unchanged.
- */
-export function withExtraNearby(
-  area: Pick<Area, "slug">,
-  nearby: readonly Area[],
-  allAreas: readonly Area[],
-  extra: Readonly<Record<string, readonly string[]>> = EXTRA_NEARBY,
-): Area[] {
-  const list = [...nearby];
-  for (const slug of extra[area.slug] ?? []) {
-    const a = allAreas.find((x) => x.slug === slug);
-    if (a && a.slug !== area.slug && !list.some((x) => x.slug === slug)) list.push(a);
-  }
-  return list;
-}

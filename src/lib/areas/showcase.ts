@@ -42,8 +42,8 @@ const LIVE_FOR_SALE = ["active", "coming_soon"] as const;
 
 /**
  * What the guide counts and lists as for sale: live sale listings that may
- * front it (`showcaseListing`). getAreaStats, the guide's grid and the home
- * page's town tiles (getPopularAreas) share it, so they agree.
+ * front it (`showcaseListing`). getAreaStats and the guide's grid share it, so
+ * they agree.
  */
 export function areaForSale(): SQL {
   return and(

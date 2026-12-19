@@ -2,8 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { closeDb, createSource, insertListings, listing, resetDb } from "@/test/db/helpers";
 import { getTopCities } from "./queries";
 
-// The home page's town chips and the footer's towns: the cities with the most
-// homes for sale, busiest first. Names are chosen so that A–Z order differs
+// The footer's towns: the cities with the most homes for sale, busiest first. Names are chosen so that A–Z order differs
 // from busiest-first at every position.
 
 const FOR_SALE: Record<string, number> = { Zebulon: 4, Macon: 3, Savannah: 2, Athens: 1 };
@@ -23,6 +22,10 @@ beforeAll(async () => {
     listing(++key, { city: "Athens", status: "pending" }),
     listing(++key, { city: "Athens", status: "withdrawn" }),
     listing(++key, { city: "Athens", status: "expired" }),
+    // Royston and the Franklin County guides' towns are never promoted, however busy.
+    ...["Royston", "ROYSTON", "Royston", "Royston", "Royston", "Lavonia", "Canon"].map((city) =>
+      listing(++key, { city, county: "Franklin" }),
+    ),
   );
   await insertListings(feed, rows);
 });
@@ -30,7 +33,7 @@ beforeAll(async () => {
 afterAll(closeDb);
 
 describe("getTopCities", () => {
-  it("ranks cities by homes for sale, busiest first", async () => {
+  it("ranks cities by homes for sale, busiest first, without Royston or Franklin County's", async () => {
     expect(await getTopCities()).toEqual([
       { city: "Zebulon", count: 4 },
       { city: "Macon", count: 3 },

@@ -1,15 +1,16 @@
 import { unstable_cache } from "next/cache";
 import { cache } from "react";
-import { areas as allAreas, townGuide } from "@/config/areas";
-import { getAreaStats } from "@/lib/areas/queries";
+import { areas as allAreas } from "@/config/areas";
+import { corridorAreas } from "@/config/corridor";
+import { getAreaStats, getCorridorTotals } from "@/lib/areas/queries";
 import { emptyStats, type AreaStats, type AreaSummary } from "@/lib/areas/stats";
 import { LISTINGS_CACHE_SECONDS, LISTINGS_TAG } from "./cache-tags";
 import type { ListingCardData } from "./card";
 import {
   getFeaturedListings,
   getMarketStats,
+  getNewestListings,
   getPlacesIndex,
-  getPopularAreas,
   getTopCities,
 } from "./queries";
 
@@ -28,6 +29,8 @@ import {
  * every path and its Date fields revived. Outside production the cache is
  * skipped (still with the JSON round trip): `npm run db:reset` under a running
  * dev server would otherwise serve the old database's rows for 15 minutes.
+ *
+ * Entries outlive a deploy: give a query a new key when what it returns changes.
  */
 
 const CACHE_ENABLED = process.env.NODE_ENV === "production";
@@ -72,51 +75,50 @@ const reviveStats = (stats: AreaStats) => reviveDates(stats, STATS_DATES);
 export const getCachedMarketStats = listingsCache("market-stats", () => getMarketStats());
 
 const areaStatsBySlug = listingsCache(
-  "area-summaries",
-  async () => [...(await getAreaStats(allAreas))],
+  "corridor-summaries",
+  async () => [...(await getAreaStats(corridorAreas))],
   (entries) => entries.map(([slug, stats]) => [slug, reviveStats(stats)] as [string, AreaStats]),
 );
 
-const popularAreas = listingsCache("popular-areas", (limit: number) => getPopularAreas(limit));
-
-/**
- * Home page "Towns across…" grid. A town with a guide (its tile links there)
- * shows the guide's own count and median, from the cached guide stats; one
- * the guide counts nothing for sale is left out, as there's no "0 homes" tile.
- */
-export async function getCachedPopularAreas(limit: number) {
-  const [rows, stats] = await Promise.all([popularAreas(limit), areaStatsBySlug()]);
-  const bySlug = new Map(stats);
-  return rows
-    .flatMap((row) => {
-      const guide = townGuide(row.city);
-      const s = guide && bySlug.get(guide.slug);
-      if (!s) return [row];
-      if (!s.forSale) return [];
-      return [{ ...row, count: s.forSale, medianPrice: s.medianListPrice ?? row.medianPrice }];
-    })
-    .sort((a, b) => b.count - a.count);
-}
-
 /** Home page featured homes. */
 export const getCachedFeaturedListings = listingsCache(
-  "featured-listings",
+  "featured-corridor-listings",
   (limit: number) => getFeaturedListings(limit),
   reviveCards,
 );
 
-/** Cities with the most homes for sale (GA-A's home page town chips). */
-export const getCachedTopCities = listingsCache("top-cities", (limit: number) =>
+/** Home page newest homes. */
+export const getCachedNewestListings = listingsCache(
+  "newest-corridor-listings",
+  (limit: number) => getNewestListings(limit),
+  reviveCards,
+);
+
+/** Cities with the most homes for sale (the footer's towns). */
+export const getCachedTopCities = listingsCache("top-promoted-cities", (limit: number) =>
   getTopCities(limit),
 );
 
 /** Every city with homes for sale, by county (GA-A's "See all towns" index). */
 export const getCachedPlacesIndex = listingsCache("places-index", () => getPlacesIndex());
 
-/** Every area guide with its live stats, in config order (/areas and its sitemap). */
-export async function getCachedAreaSummaries(): Promise<AreaSummary[]> {
+/** Homes for sale and sales across the corridor, each counted once (/areas). */
+export const getCachedCorridorTotals = listingsCache("corridor-totals", () => getCorridorTotals());
+
+/**
+ * The corridor's guides with their live stats, in `CORRIDOR_SLUGS` order (/areas, its sitemap
+ * and the home page's tiles). The guides overlap (Hall County holds all of Gainesville), so
+ * each shows its first photo that no guide before it does.
+ */
+export async function getCachedCorridorSummaries(): Promise<AreaSummary[]> {
   const stats = new Map(await areaStatsBySlug());
-  return allAreas.map((area) => ({ area, stats: stats.get(area.slug) ?? emptyStats() }));
+  const shown = new Set<string>();
+  return corridorAreas.map((area) => {
+    const s = stats.get(area.slug) ?? emptyStats();
+    const photo = s.photos.find((p) => !shown.has(p)) ?? s.photo;
+    if (photo) shown.add(photo);
+    return { area, stats: { ...s, photo } };
+  });
 }
 
 const areaGuideStats = listingsCache(

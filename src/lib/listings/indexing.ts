@@ -1,14 +1,14 @@
-import { isFirmArea, type FirmAreaListing } from "@/lib/areas/firm-area";
+import { isCorridorListing, type CorridorListing } from "@/lib/areas/corridor";
 
 /**
  * Which listing pages search engines may index. Listings cover all of
- * Georgia, but only the firm's own and those in its area are worth indexing;
- * the rest stay reachable (noindex, follow) and out of the sitemaps.
+ * Georgia, but only those in the corridor (src/config/corridor.ts) are indexed;
+ * the rest, the firm's own included, stay reachable (noindex, follow) and out
+ * of the sitemaps.
  *
  * One switch, `LISTINGS_INDEXING`:
- * - `area` (the default, also when unset or empty): index the firm's own
- *   listings and live listings in the firm's area (`isFirmArea`); the listing
- *   sitemaps hold exactly those.
+ * - `area` (the default, also when unset or empty): index live listings in the
+ *   corridor (`isCorridorListing`); the listing sitemaps hold exactly those.
  * - `none`: noindex on every listing page and no listing sitemaps.
  * Any other value means `none`, with a warning: a typo must never index
  * everything.
@@ -38,9 +38,8 @@ export function listingIndexingMode(e: EnvLike = process.env): ListingIndexingMo
   return "none";
 }
 
-export type IndexableListing = FirmAreaListing & {
+export type IndexableListing = CorridorListing & {
   status: string;
-  isCompanyListing: boolean;
   removedAt: Date | null;
 };
 
@@ -56,6 +55,6 @@ export function listingRobots(
   if (mode === "none") return NOINDEX;
   // Sold: the page stays, but it isn't a home for sale.
   if (l.status === "closed") return NOINDEX;
-  if (!l.isCompanyListing && !isFirmArea(l)) return NOINDEX;
+  if (!isCorridorListing(l)) return NOINDEX;
   return undefined;
 }

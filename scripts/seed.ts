@@ -35,6 +35,8 @@
 import "dotenv/config";
 import { hashPassword } from "better-auth/crypto";
 import { eq, sql } from "drizzle-orm";
+import { normalizeAreaName } from "@/config/areas";
+import { UNPROMOTED_TOWNS } from "@/config/corridor";
 import { db } from "@/db";
 import {
   accounts,
@@ -1348,8 +1350,8 @@ async function assertStatewideFixtures() {
       )) === 0,
     ],
   ];
-  // The data-driven town lists (home page chips, footer, "See all towns") against a direct
-  // count of what /homes shows by default: homes for sale, commercial property left out.
+  // The data-driven town lists (the footer, "See all towns") against a direct count of what
+  // /homes shows by default: homes for sale, commercial property left out.
   const forSale = sql`transaction_type = 'sale' and status in ('active', 'coming_soon') and property_type <> 'commercial'`;
   const byCity = await db
     .execute<{ city: string; n: number }>(
@@ -1360,23 +1362,24 @@ async function assertStatewideFixtures() {
   const top = await getTopCities(12);
   const places = await getPlacesIndex();
   const placeCities = new Set(places.flatMap((p) => p.cities.map((c) => c.city)));
-  // Each town chip links to /homes?q=<city>, which must find at least the homes it counted.
+  const promoted = byCity.filter((c) => !UNPROMOTED_TOWNS.includes(normalizeAreaName(c.city)));
+  // Each town links to /homes?q=<city>, which must find at least the homes it counted.
   for (const c of top) {
     checks.push([
-      `town chip "${c.city}" (${c.count} for sale) finds its homes`,
+      `footer town "${c.city}" (${c.count} for sale) finds its homes`,
       (await buy({ q: c.city })) >= c.count,
     ]);
   }
   checks.push(
-    ["the home page has more than 5 town chips", top.length > 5],
+    ["the footer has its 6 towns", top.length >= 6],
     [
-      "at least 4 active Adams or firm-area homes for the featured block",
+      "at least 4 active corridor homes for the featured block",
       (await getFeaturedListings(8)).length >= FEATURED_MIN,
     ],
     [
-      "getTopCities(12) is the 12 busiest cities, busiest first",
+      "getTopCities(12) is the 12 busiest promoted cities, busiest first",
       JSON.stringify(top.map((c) => [c.city, c.count])) ===
-        JSON.stringify(byCity.slice(0, 12).map((c) => [c.city, c.n])),
+        JSON.stringify(promoted.slice(0, 12).map((c) => [c.city, c.n])),
     ],
     [
       "getPlacesIndex lists every city with homes for sale, and every home once",

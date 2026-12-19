@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { areas } from "@/config/areas";
+import { corridorAreas, CORRIDOR_SLUGS, isCorridorSlug } from "@/config/corridor";
 import { site } from "@/config/site";
 import { emptyStats, groupByRegion } from "@/lib/areas/stats";
 import { searchHeading } from "@/lib/search/heading";
@@ -51,14 +52,11 @@ describe("organizationJsonLd", () => {
     expect(json.url).toBe(`${base}/`);
     expect(json.telephone).toBe("+1-706-246-0053");
     expect(json.email).toBe(site.email);
-    expect(json.address).toEqual({
-      "@type": "PostalAddress",
-      streetAddress: "69 Mill Street",
-      addressLocality: "Royston",
-      addressRegion: "GA",
-      postalCode: "30662",
-      addressCountry: "US",
-    });
+  });
+
+  it("has no postal address, and names neither Royston nor Franklin County", () => {
+    expect("address" in json).toBe(false);
+    expect(serializeJsonLd(json)).not.toMatch(/royston|franklin|30662/i);
   });
 
   it("has a stable @id without a double slash", () => {
@@ -104,13 +102,7 @@ describe("organizationJsonLd", () => {
     expect("identifier" in none).toBe(false);
   });
 
-  it("serves the firm's counties, and omits areaServed when there are none", () => {
-    expect(json.areaServed).toHaveLength(site.market.counties.length + 8);
-    expect(json.areaServed).toHaveLength(15);
-    expect(json.areaServed?.[0]).toEqual({
-      "@type": "AdministrativeArea",
-      name: "Hall County, Georgia",
-    });
+  it("omits areaServed when the firm has no counties", () => {
     const none = organizationJsonLd(base, { ...site, market: { ...site.market, counties: [] } });
     expect("areaServed" in none).toBe(false);
   });
@@ -126,43 +118,29 @@ describe("organizationJsonLd", () => {
     "Hoschton, Georgia",
   ];
 
-  it("lists Hall County, then the corridor cities, then the other counties (B5)", () => {
-    expect(json.areaServed).toHaveLength(15);
-    expect(json.areaServed?.[0]).toEqual({
-      "@type": "AdministrativeArea",
-      name: "Hall County, Georgia",
-    });
-    expect(json.areaServed?.slice(1, 9)).toEqual(
-      corridor.map((name) => ({ "@type": "City", name })),
+  it("lists Hall County, then the corridor cities, and no other county", () => {
+    expect(json.areaServed).toEqual([
+      { "@type": "AdministrativeArea", name: "Hall County, Georgia" },
+      ...corridor.map((name) => ({ "@type": "City", name })),
+    ]);
+  });
+
+  it("serves exactly the corridor's counties and towns (src/config/corridor.ts)", () => {
+    const places = corridorAreas.flatMap((a) =>
+      a.wholeCounty ? [a.name] : a.name === a.city ? [a.city, ...(a.cities ?? [])] : [],
     );
-    expect(json.areaServed?.slice(9)).toEqual(
-      [
-        "Gwinnett County, Georgia",
-        "Jackson County, Georgia",
-        "Franklin County, Georgia",
-        "Hart County, Georgia",
-        "Madison County, Georgia",
-        "Stephens County, Georgia",
-      ].map((name) => ({ "@type": "AdministrativeArea", name })),
+    expect(json.areaServed?.map((a) => a.name).sort()).toEqual(
+      places.map((name) => `${name}, Georgia`).sort(),
     );
   });
 
-  it("puts Hall County first wherever it is listed, and the cities first without it (B5)", () => {
+  it("puts Hall County first wherever it is listed, and leaves it out when it isn't", () => {
     const names = (counties: string[]) =>
       organizationJsonLd(base, { ...site, market: { ...site.market, counties } }).areaServed?.map(
         (a) => a.name,
       );
-    expect(names(["Franklin", "Hall", "Hart"])).toEqual([
-      "Hall County, Georgia",
-      ...corridor,
-      "Franklin County, Georgia",
-      "Hart County, Georgia",
-    ]);
-    expect(names(["Franklin", "Hart"])).toEqual([
-      ...corridor,
-      "Franklin County, Georgia",
-      "Hart County, Georgia",
-    ]);
+    expect(names(["Franklin", "Hall", "Hart"])).toEqual(["Hall County, Georgia", ...corridor]);
+    expect(names(["Franklin", "Hart"])).toEqual(corridor);
   });
 
   it("references the broker's agent Person as the employee", () => {
@@ -190,7 +168,6 @@ describe("organizationJsonLd", () => {
       "image",
       "telephone",
       "email",
-      "address",
       "openingHoursSpecification",
       "identifier",
       "areaServed",
@@ -212,19 +189,12 @@ describe("organizationJsonLd", () => {
     expect("sameAs" in json).toBe(false);
   });
 
-  it("leaves out a blank street line", () => {
-    const noStreet = organizationJsonLd(base, { ...site, address: { ...site.address, line1: "" } });
-    expect("streetAddress" in noStreet.address).toBe(false);
-    expect(noStreet.address.addressLocality).toBe("Royston");
-  });
-
   it("has no undefined values", () => {
     expect(JSON.parse(JSON.stringify(json))).toEqual(json);
     const sparse = organizationJsonLd(base, {
       ...site,
       hours: null,
       brokerLicense: null,
-      address: { ...site.address, line1: "", postalCode: "" },
       market: { ...site.market, counties: [] },
     });
     expect(JSON.parse(JSON.stringify(sparse))).toEqual(sparse);
@@ -250,7 +220,7 @@ describe("business and WebSite nodes (BR-A1)", () => {
   const business = organizationJsonLd(prodBase);
   const website = websiteJsonLd(prodBase);
 
-  it("gives the business node its brand names, phone and address", () => {
+  it("gives the business node its brand names and phone", () => {
     expect(business["@id"]).toBe("https://adamsrealtyga.com/#organization");
     expect(business.alternateName).toEqual(["Adams Realty, Inc."]);
     expect(business.alternateName[0]).toBe(business.legalName);
@@ -258,14 +228,6 @@ describe("business and WebSite nodes (BR-A1)", () => {
     expect(business.legalName).toBe("Adams Realty, Inc.");
     expect(business.url).toBe("https://adamsrealtyga.com/");
     expect(business.telephone).toBe("+1-706-246-0053");
-    expect(business.address).toEqual({
-      "@type": "PostalAddress",
-      streetAddress: "69 Mill Street",
-      addressLocality: "Royston",
-      addressRegion: "GA",
-      postalCode: "30662",
-      addressCountry: "US",
-    });
     expect("sameAs" in business).toBe(false);
   });
 
@@ -680,24 +642,21 @@ describe("areasCollectionJsonLd (C11-A2)", () => {
     expect(areasCollectionJsonLd(guides, `${base}/`)).toEqual(json);
   });
 
-  it("lists all 21 guides of the real config, as the page's region view orders them", () => {
-    // What /areas passes: groupByRegion over the summaries, flattened to area order.
-    const shown = groupByRegion(areas.map((area) => ({ area, stats: emptyStats() }))).flatMap(
-      ({ items }) => items.map(({ area }) => ({ slug: area.slug, name: area.name })),
-    );
-    expect(shown).toHaveLength(21);
-    expect(new Set(shown.map((g) => g.slug))).toEqual(new Set(areas.map((a) => a.slug)));
+  it("lists the nine corridor guides of the real config, as the page's region view orders them", () => {
+    // What /areas passes: groupByRegion over the corridor's summaries, flattened to area order.
+    const shown = groupByRegion(
+      areas.filter((a) => isCorridorSlug(a.slug)).map((area) => ({ area, stats: emptyStats() })),
+    ).flatMap(({ items }) => items.map(({ area }) => ({ slug: area.slug, name: area.name })));
+    expect(new Set(shown.map((g) => g.slug))).toEqual(new Set(CORRIDOR_SLUGS));
     const list = areasCollectionJsonLd(shown, base)["@graph"][0].mainEntity;
-    expect(list.numberOfItems).toBe(21);
-    expect(list.itemListElement).toHaveLength(21);
+    expect(list.numberOfItems).toBe(9);
     expect(list.itemListElement.map((i) => i.position)).toEqual(
-      Array.from({ length: 21 }, (_, i) => i + 1),
+      Array.from({ length: 9 }, (_, i) => i + 1),
     );
     expect(list.itemListElement.map((i) => i.url)).toEqual(
       shown.map((g) => `${base}/areas/${g.slug}`),
     );
     expect(list.itemListElement.map((i) => i.name)).toEqual(shown.map((g) => g.name));
-    expect(areasCollectionJsonLd(areas, base)["@graph"][0].mainEntity.numberOfItems).toBe(21);
   });
 });
 

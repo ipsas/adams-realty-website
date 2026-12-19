@@ -4,14 +4,14 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/db";
 import { listings } from "@/db/schema";
 import { closeDb, createSource, insertListings, listing, resetDb } from "@/test/db/helpers";
-import { countSitemapListings, getListingSitemapChunk } from "./sitemap-query";
+import { getListingSitemapChunk, getListingSitemapChunks } from "./sitemap-query";
 
-// Listing sitemap chunks against Postgres: exactly the live indexable listings
-// (the firm's own or in its area), each once, in a stable order, whatever the
-// chunk size.
+// Listing sitemap chunks against Postgres: exactly the live corridor listings,
+// the firm's own or not, each once, in a stable order, whatever the chunk size.
 
 // Coming Soon is left out: the public never sees it, even the firm's own.
 const LIVE = ["active", "active_under_contract", "pending"] as const;
+const CORRIDOR = { city: "Gainesville", county: "Hall" };
 let liveSlugs: string[];
 
 /** Planner settings for this file's connections (the pool connects after this runs). */
@@ -37,22 +37,30 @@ beforeAll(async () => {
   await resetDb();
   const source = await createSource({ slug: "adams", kind: "manual", config: {} });
   // 13 live listings of every live status, inserted in an order unrelated to their ids…
-  const live = Array.from({ length: 13 }, (_, i) => listing(i, { status: LIVE[i % 3] }));
-  // …and some that must never appear: sold, off market, coming soon, and taken down.
+  const live = Array.from({ length: 13 }, (_, i) =>
+    listing(i, { ...CORRIDOR, status: LIVE[i % 3] }),
+  );
+  // …and some that must never appear: sold, off market, coming soon, taken down, and the
+  // firm's own outside the corridor.
   const hidden = [
-    listing(100, { status: "closed", closeDate: "2026-08-01", closePrice: 300_000 }),
-    listing(101, { status: "withdrawn" }),
-    listing(102, { status: "expired" }),
-    listing(103, { status: "active" }),
-    listing(104, { status: "pending" }),
-    listing(105, { status: "coming_soon" }),
+    listing(100, { ...CORRIDOR, status: "closed", closeDate: "2026-08-01", closePrice: 300_000 }),
+    listing(101, { ...CORRIDOR, status: "withdrawn" }),
+    listing(102, { ...CORRIDOR, status: "expired" }),
+    listing(103, { ...CORRIDOR, status: "active" }),
+    listing(104, { ...CORRIDOR, status: "pending" }),
+    listing(105, { ...CORRIDOR, status: "coming_soon" }),
+    listing(106, { city: "Royston", county: "Franklin" }),
   ];
   await insertListings(source, [...hidden.slice(0, 2), ...live, ...hidden.slice(2)]);
-  // Someone else's listings from the feed: in the firm's area it's offered, outside it isn't.
+  // Someone else's listings from the feed: in the corridor it's offered, outside it isn't.
   const feed = await createSource();
-  const inArea = listing(200, { city: "Royston", county: "Franklin" });
-  await insertListings(feed, [inArea, listing(201, { city: "Savannah", county: "Chatham" })]);
-  live.push(inArea);
+  const inCorridor = listing(200, { city: "Buford", county: "Gwinnett" });
+  await insertListings(feed, [
+    inCorridor,
+    listing(201, { city: "Savannah", county: "Chatham" }),
+    listing(202, { city: "Lavonia", county: "Franklin" }),
+  ]);
+  live.push(inCorridor);
   await db
     .update(listings)
     .set({ removedAt: new Date() })
@@ -92,13 +100,27 @@ describe("getListingSitemapChunk", () => {
     expect(chunks.flat()).toEqual(liveSlugs);
   });
 
-  it("is counted by countSitemapListings over the same listings", async () => {
-    expect(await countSitemapListings()).toBe(liveSlugs.length);
-  });
-
   it("gives each listing its MLS modification time (null when unknown), for <lastmod>", async () => {
     const [first] = await getListingSitemapChunk(0);
     expect(first).toHaveProperty("sourceModifiedAt");
     expect(first.sourceModifiedAt === null || first.sourceModifiedAt instanceof Date).toBe(true);
+  });
+});
+
+describe("getListingSitemapChunks", () => {
+  it("lists exactly the chunks that hold listings, dated by their newest", async () => {
+    const chunks = await getListingSitemapChunks(4);
+    expect(chunks.map((c) => c.id)).toEqual([0, 1, 2, 3]);
+    for (const { id, lastModified } of chunks) {
+      const modified = (await getListingSitemapChunk(id, 4)).map((r) => r.sourceModifiedAt!);
+      expect(lastModified).toEqual(new Date(Math.max(...modified.map((d) => d.getTime()))));
+    }
+  });
+
+  it("leaves a chunk undated when no listing in it has a date, and lists none for none", async () => {
+    await db.update(listings).set({ sourceModifiedAt: null });
+    expect(await getListingSitemapChunks()).toEqual([{ id: 0, lastModified: null }]);
+    await db.update(listings).set({ removedAt: new Date() });
+    expect(await getListingSitemapChunks()).toEqual([]);
   });
 });

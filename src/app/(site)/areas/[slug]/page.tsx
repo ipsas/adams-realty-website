@@ -15,8 +15,9 @@ import { LinkButton } from "@/components/ui/button";
 import { Photo } from "@/components/ui/photo";
 import { Container } from "@/components/ui/section";
 import { areaHref, areaRegions, areas, countyLabel, type Area } from "@/config/areas";
+import { corridorAreas, isCorridorSlug } from "@/config/corridor";
 import { site } from "@/config/site";
-import { NEARBY_GUIDES_HEADING, nearbyAreas, withExtraNearby } from "@/lib/areas/nearby";
+import { NEARBY_GUIDES_HEADING, nearbyAreas } from "@/lib/areas/nearby";
 import { cn } from "@/lib/cn";
 import {
   getAreaAgents,
@@ -60,6 +61,8 @@ export async function generateMetadata(props: PageProps<"/areas/[slug]">): Promi
       url,
       images: stats.photo ? [{ url: stats.photo }] : [OG_DEFAULT_IMAGE],
     },
+    // Only the corridor guides are indexed (src/config/corridor.ts); the rest stay browsable.
+    robots: isCorridorSlug(area.slug) ? undefined : { index: false, follow: true },
   };
 }
 
@@ -78,22 +81,20 @@ export default async function AreaGuidePage(props: PageProps<"/areas/[slug]">) {
   const asOf = new Date();
   const mapHref = searchHref({ q: area.name });
   const soldHref = searchHref({ q: area.name, mode: "sold", soldWithinDays: SOLD_WINDOW_DAYS });
-  const siblings = areas.filter((a) => a.region === area.region && a.slug !== area.slug);
+  // An indexed guide links only to indexed guides; the others link to any.
+  const linkable: readonly Area[] = isCorridorSlug(area.slug) ? corridorAreas : areas;
+  const siblings = linkable.filter((a) => a.region === area.region && a.slug !== area.slug);
   // A region of one links a few guides from every other region instead.
   const related = siblings.length
     ? siblings
     : areaRegions.flatMap((r) =>
-        areas.filter((a) => a.region === r.id && a.slug !== area.slug).slice(0, 3),
+        linkable.filter((a) => a.region === r.id && a.slug !== area.slug).slice(0, 3),
       );
   // The nearest guides in any region, so links cross county lines.
-  const nearby = withExtraNearby(
+  const nearby = nearbyAreas(
     area,
-    nearbyAreas(
-      area,
-      areas,
-      related.map((a) => a.slug),
-    ),
-    areas,
+    linkable,
+    related.map((a) => a.slug),
   );
 
   return (
@@ -118,7 +119,7 @@ export default async function AreaGuidePage(props: PageProps<"/areas/[slug]">) {
                 <MapPin className="mt-0.5 size-4 shrink-0 text-faint" />
                 <span>
                   {area.city === area.name ? "" : `${area.city} · `}
-                  {countyLabel(area)}, Georgia
+                  {area.wholeCounty ? "Georgia" : `${countyLabel(area)}, Georgia`}
                 </span>
               </p>
               <p className="mt-6 max-w-xl text-lg leading-relaxed text-ink-soft">

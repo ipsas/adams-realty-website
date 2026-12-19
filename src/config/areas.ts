@@ -13,7 +13,10 @@
  * matches on city, which picks up the many rural and small-town listings that
  * carry no subdivision name. Lakes match on neighborhood only. A guide that
  * covers a neighboring town as a section lists it in `cities`, so that town's
- * listings count too. See `src/lib/areas/match.ts`.
+ * listings count too. A guide to a whole county (`wholeCounty`) takes every
+ * listing in it. See `src/lib/areas/match.ts`.
+ *
+ * Only the corridor guides are indexed: see `src/config/corridor.ts`.
  */
 
 export type AreaRegion = "franklin" | "hartwell" | "stephens" | "madison-jackson" | "hall-gwinnett";
@@ -21,7 +24,7 @@ export type AreaRegion = "franklin" | "hartwell" | "stephens" | "madison-jackson
 export type Area = {
   slug: string;
   name: string;
-  /** Municipality shown with the name; also the city matched for town-level areas. */
+  /** Municipality shown with the name; also the city matched for town-level areas. A county guide repeats its name here. */
   city: string;
   /** County names without the word "County". Most towns have one; lakes and some towns span several. */
   counties: string[];
@@ -37,6 +40,8 @@ export type Area = {
   aliases?: string[];
   /** Other MLS cities whose listings belong to this guide (a town covered as a section, e.g. Hoschton → Braselton). Matched on listings.city, county-scoped like the city itself. */
   cities?: string[];
+  /** The guide is for its one county, not a town or lake: every listing in the county belongs to it, whatever its city. */
+  wholeCounty?: boolean;
   center: { lat: number; lng: number };
   /**
    * When this guide's copy or config last changed (YYYY-MM-DD): its lastmod in
@@ -49,13 +54,14 @@ export const areaRegions: { id: AreaRegion; label: string; blurb: string }[] = [
   {
     id: "hall-gwinnett",
     label: "Hall & Gwinnett",
-    blurb: "Lake Lanier and the cities around it, from Gainesville to Buford and Dacula.",
+    blurb:
+      "Lake Lanier and the cities around it, from Gainesville to Buford, Dacula and Braselton.",
   },
   {
     id: "madison-jackson",
     label: "Madison & Jackson Counties",
     blurb:
-      "County seats with historic courthouses, rolling farmland, and the I-85 towns of Commerce, Jefferson and Braselton.",
+      "County seats with historic courthouses, rolling farmland, and the I-85 towns of Commerce and Jefferson.",
   },
   {
     id: "franklin",
@@ -203,6 +209,49 @@ export const areas: Area[] = [
     ],
     center: { lat: 33.9887, lng: -83.898 },
   },
+  {
+    slug: "braselton",
+    updated: "2026-10-23",
+    name: "Braselton",
+    city: "Braselton",
+    counties: ["Jackson", "Gwinnett", "Hall", "Barrow"],
+    region: "hall-gwinnett",
+    description:
+      "Braselton, incorporated in 1916, is a town of about 34 square miles that spreads across Jackson, Gwinnett, Hall and Barrow counties along I-85. It's home to Château Élan Winery & Resort, and Michelin Raceway Road Atlanta, home of the Petit Le Mans endurance race, is just north of town. Next door, the small city of Hoschton grew up around its 1883 railroad depot, which still stands on GA 53 and is listed on the National Register of Historic Places.",
+    highlights: [
+      "Château Élan Winery & Resort",
+      "Michelin Raceway Road Atlanta, a 2.54-mile road course",
+      "Historic downtown Braselton",
+      "The 1883 Hoschton Depot on GA 53, now a community landmark",
+      "GA 53 through Hoschton, northwest to Oakwood and I-985",
+      "I-85 at Exits 126 and 129",
+    ],
+    goodToKnow:
+      "The Hoschton ZIP code, 30548, reaches well past the City of Hoschton into parts of Jackson, Barrow, Hall and Gwinnett counties, including part of Braselton. A Hoschton mailing address doesn't tell you the city or county, so check both for a specific home; they decide property taxes and local services.",
+    aliases: ["Hoschton"],
+    cities: ["Hoschton"],
+    center: { lat: 34.1093, lng: -83.7627 },
+  },
+  {
+    slug: "hall-county",
+    updated: "2026-12-19",
+    name: "Hall County",
+    city: "Hall County",
+    counties: ["Hall"],
+    region: "hall-gwinnett",
+    wholeCounty: true,
+    description:
+      "Hall County was created in 1818 and named for Lyman Hall, a signer of the Declaration of Independence. Gainesville is the county seat, and the county takes in Oakwood, Flowery Branch and much of Lake Lanier's shoreline, with I-985 running through it.",
+    highlights: [
+      "Lake Lanier Olympic Park and the historic downtown square in Gainesville",
+      "The historic train depot museum in Flowery Branch",
+      "The University of North Georgia's Gainesville Campus in Oakwood",
+      "I-985, through Flowery Branch, Oakwood and Gainesville",
+    ],
+    goodToKnow:
+      "A mailing address doesn't always match the city limits here: homes outside a city can carry its name, and parts of Buford and Braselton are in Hall County too. Check whether a home is inside a city or in unincorporated Hall County, since that decides property taxes and local services.",
+    center: { lat: 34.3166, lng: -83.8183 },
+  },
 
   // ── Madison & Jackson Counties ─────────────────────────────────────────────
   {
@@ -269,30 +318,6 @@ export const areas: Area[] = [
     ],
     center: { lat: 34.1171, lng: -83.5724 },
   },
-  {
-    slug: "braselton",
-    updated: "2026-10-23",
-    name: "Braselton",
-    city: "Braselton",
-    counties: ["Jackson", "Gwinnett", "Hall", "Barrow"],
-    region: "madison-jackson",
-    description:
-      "Braselton, incorporated in 1916, is a town of about 34 square miles that spreads across Jackson, Gwinnett, Hall and Barrow counties along I-85. It's home to Château Élan Winery & Resort, and Michelin Raceway Road Atlanta, home of the Petit Le Mans endurance race, is just north of town. Next door, the small city of Hoschton grew up around its 1883 railroad depot, which still stands on GA 53 and is listed on the National Register of Historic Places.",
-    highlights: [
-      "Château Élan Winery & Resort",
-      "Michelin Raceway Road Atlanta, a 2.54-mile road course",
-      "Historic downtown Braselton",
-      "The 1883 Hoschton Depot on GA 53, now a community landmark",
-      "GA 53 through Hoschton, northwest to Oakwood and I-985",
-      "I-85 at Exits 126 and 129",
-    ],
-    goodToKnow:
-      "The Hoschton ZIP code, 30548, reaches well past the City of Hoschton into parts of Jackson, Barrow, Hall and Gwinnett counties, including part of Braselton. A Hoschton mailing address doesn't tell you the city or county, so check both for a specific home; they decide property taxes and local services.",
-    aliases: ["Hoschton"],
-    cities: ["Hoschton"],
-    center: { lat: 34.1093, lng: -83.7627 },
-  },
-
   // ── Franklin County ────────────────────────────────────────────────────────
   {
     slug: "royston",
@@ -491,22 +516,6 @@ export function countyLabel(area: Pick<Area, "counties">): string {
   if (c.length === 1) return `${c[0]} County`;
   return `${c.slice(0, -1).join(", ")} and ${c[c.length - 1]} counties`;
 }
-
-/** Area guides linked from the home page's "Popular:" chips under the hero search, in display order. */
-export const HOME_TOWN_GUIDE_SLUGS = [
-  "gainesville",
-  "lake-lanier",
-  "flowery-branch",
-  "oakwood",
-  "buford",
-  "braselton",
-  "commerce",
-  "royston",
-  "lavonia",
-  "hartwell",
-  "lake-hartwell",
-  "toccoa",
-] as const;
 
 export function areaHref(area: Pick<Area, "slug">): string {
   return `/areas/${area.slug}`;

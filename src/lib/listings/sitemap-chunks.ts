@@ -1,8 +1,8 @@
 import type { MetadataRoute } from "next";
 
 /**
- * Listing sitemap layout, fixed in code so neither the build nor robots.txt
- * needs a database to load: CHUNKS files of at most CHUNK_SIZE URLs each (about 2 MB
+ * Listing sitemap layout, fixed in code so the build needs no database to
+ * load it: CHUNKS files of at most CHUNK_SIZE URLs each (about 2 MB
  * of XML, under Vercel's 4.5 MB response limit and Google's 50,000 URLs), at
  * /homes/sitemap/<id>.xml. 12 × 10,000 = 120,000 live listings, over twice
  * Georgia MLS's roughly 53,000 today; chunks past the end are empty. Raise
@@ -16,16 +16,9 @@ export function listingSitemapIds(): Array<{ id: number }> {
   return Array.from({ length: LISTING_SITEMAP_CHUNKS }, (_, id) => ({ id }));
 }
 
-/**
- * Absolute URLs of the listing sitemap chunks that hold `total` listings, for
- * robots.txt: none for zero, never more than LISTING_SITEMAP_CHUNKS.
- */
-export function listingSitemapUrls(base: string, total: number): string[] {
-  const chunks = Math.min(
-    LISTING_SITEMAP_CHUNKS,
-    Math.ceil(Math.max(0, total) / LISTING_SITEMAP_CHUNK_SIZE),
-  );
-  return Array.from({ length: chunks }, (_, id) => `${base}/homes/sitemap/${id}.xml`);
+/** Absolute URL of a listing sitemap chunk, for the sitemap index (src/lib/seo/sitemaps.ts). */
+export function listingSitemapUrl(base: string, id: number): string {
+  return `${base}/homes/sitemap/${id}.xml`;
 }
 
 /**

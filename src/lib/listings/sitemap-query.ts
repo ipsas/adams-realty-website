@@ -1,20 +1,20 @@
-import { and, asc, count, eq, inArray, or } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { agents, listings } from "@/db/schema";
-import { firmAreaCondition } from "@/lib/areas/firm-area";
-import { LISTING_SITEMAP_CHUNK_SIZE } from "./sitemap-chunks";
+import { corridorCondition } from "@/lib/areas/corridor";
+import { LISTING_SITEMAP_CHUNK_SIZE, LISTING_SITEMAP_CHUNKS } from "./sitemap-chunks";
 import { publicListing } from "./visibility";
 
 /**
  * The listings the sitemap offers: live (never sold) and indexable in "area"
- * mode (src/lib/listings/indexing.ts), i.e. the firm's own or in its area.
- * Shared by the chunks and the count so the two can't drift.
+ * mode (src/lib/listings/indexing.ts), i.e. in the corridor.
+ * Shared by the chunks and their list so the two can't drift.
  */
 function sitemapListings() {
   return and(
     publicListing(),
     inArray(listings.status, ["active", "coming_soon", "active_under_contract", "pending"]),
-    or(eq(listings.isCompanyListing, true), firmAreaCondition()),
+    corridorCondition(),
   );
 }
 
@@ -37,13 +37,37 @@ export async function getListingSitemapChunk(
     .offset(chunk * size);
 }
 
-/** How many listings the sitemap chunks hold, for robots.txt. */
-export async function countSitemapListings(): Promise<number> {
-  const [row] = await db.select({ n: count() }).from(listings).where(sitemapListings());
-  return row?.n ?? 0;
+/**
+ * The chunks that hold any listings, in order, for the sitemap index: each with the newest
+ * MLS modification time in it (null when none has one). Same rows per chunk as
+ * `getListingSitemapChunk`, and never more than LISTING_SITEMAP_CHUNKS.
+ */
+export async function getListingSitemapChunks(
+  size: number = LISTING_SITEMAP_CHUNK_SIZE,
+): Promise<{ id: number; lastModified: Date | null }[]> {
+  const numbered = db
+    .select({
+      chunk:
+        sql<number>`((row_number() over (order by ${listings.id}) - 1) / ${size}::int)::int`.as(
+          "chunk",
+        ),
+      modified: listings.sourceModifiedAt,
+    })
+    .from(listings)
+    .where(sitemapListings())
+    .as("numbered");
+  return db
+    .select({
+      id: numbered.chunk,
+      lastModified: sql<Date | null>`max(${numbered.modified})`.mapWith(listings.sourceModifiedAt),
+    })
+    .from(numbered)
+    .groupBy(numbered.chunk)
+    .orderBy(asc(numbered.chunk))
+    .limit(LISTING_SITEMAP_CHUNKS);
 }
 
-/** Active agent profiles, for the main sitemap. */
+/** Active agent profiles, for the pages sitemap. */
 export async function getSitemapAgents() {
   return db
     .select({ slug: agents.slug, updatedAt: agents.updatedAt })

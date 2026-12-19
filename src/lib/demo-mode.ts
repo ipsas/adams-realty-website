@@ -6,9 +6,9 @@
  * - `proxy.ts` sends `X-Robots-Tag: noindex` on the pages that show sample
  *   data: search and listing pages, area guides, places and agent pages
  *   (`isDemoContentPath`);
- * - `robots.txt` disallows those paths and lists only the main sitemap;
- * - the sitemaps leave them out (the listing chunks and the areas sitemap are
- *   empty; the main sitemap keeps only the firm's own pages).
+ * - `robots.txt` disallows those paths;
+ * - the sitemaps leave them out (`/sitemap.xml` lists only the files with the
+ *   firm's own pages).
  *
  * One switch, `DEMO_DATA_MODE` (`on`/`off`, also `1`/`0`, `true`/`false`).
  * Unset, it follows `SEED_DEMO_DATA`: ON wherever the build loads the sample

@@ -347,6 +347,7 @@ test.describe("criterion 5: header and tab bar render on every route", () => {
       "/agents",
       agent!,
       "/areas",
+      "/areas/hall-county",
       "/areas/royston",
       "/contact",
       "/fair-housing",

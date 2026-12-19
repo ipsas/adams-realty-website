@@ -1,21 +1,12 @@
-import { sql, type SQL } from "drizzle-orm";
-import { areas } from "@/config/areas";
 import { site } from "@/config/site";
-import { listings } from "@/db/schema";
-import { inMarketState, isMarketState } from "@/lib/market-state";
-import {
-  areaCondition,
-  guideForLocation,
-  normalizeCounty,
-  normalizedCountySql,
-  textArray,
-} from "./match";
+import { isMarketState } from "@/lib/market-state";
+import { guideForLocation, normalizeCounty } from "./match";
 
 /**
  * Whether a listing is in the firm's own area: Northeast Georgia, where Adams
  * Realty's agents work and tour homes. Listings cover all of Georgia; outside
  * this area a listing offers "Ask a question" (answered by the office) instead
- * of a tour, and never appears under "Handpicked by our agents".
+ * of a tour. The home page promotes only the smaller corridor (./corridor.ts).
  *
  * County-scoped: a listing is in the area when its county is one the firm
  * serves (`site.market.counties`), or when it belongs to one of our area
@@ -48,12 +39,4 @@ export function isFirmArea(l: FirmAreaListing): boolean {
  */
 export function offersTours(l: FirmAreaListing & { isCompanyListing: boolean }): boolean {
   return l.isCompanyListing || isFirmArea(l);
-}
-
-/** SQL twin of `isFirmArea`, for listing queries. */
-export function firmAreaCondition(): SQL {
-  const guides = areas.map((a) => areaCondition(a));
-  return sql`(${listings.county} is not null and ${inMarketState()} and (${normalizedCountySql(listings.county)} = any(${textArray(
-    FIRM_COUNTIES,
-  )}) or ${sql.join(guides, sql` or `)}))`;
 }

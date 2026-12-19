@@ -1,13 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/db";
 import { listings } from "@/db/schema";
-import { isFirmArea } from "@/lib/areas/firm-area";
+import { isCorridorListing } from "@/lib/areas/corridor";
 import { closeDb, createSource, insertListings, listing, resetDb } from "@/test/db/helpers";
-import { getFeaturedListings } from "./queries";
+import { getFeaturedListings, getNewestListings } from "./queries";
 
-// "Handpicked by our agents" (home page) with a statewide feed: only the
-// firm's own listings and homes in its area qualify, and the SQL filter agrees
-// with isFirmArea, which the listing page uses for tours.
+// "Handpicked by our agents" and "New on the market" (home page) with a
+// statewide feed: only corridor homes qualify, the firm's own included, and the
+// SQL filter agrees with isCorridorListing, which decides what's indexed.
 
 const FEED = [
   { key: 1, city: "Royston", county: "Franklin" },
@@ -35,20 +35,23 @@ beforeAll(async () => {
     mls,
     FEED.map(({ key, ...where }) => listing(key, { neighborhood: null, ...where })),
   );
-  // Adams Realty's own listing (manual source = company listing), outside its usual area.
+  // Adams Realty's own listings (manual source = company listing), in and out of the corridor.
   const adams = await createSource({ slug: "adams", kind: "manual", config: {} });
-  await insertListings(adams, [listing(100, { city: "Valdosta", county: "Lowndes" })]);
+  await insertListings(adams, [
+    listing(100, { city: "Royston", county: "Franklin" }),
+    listing(101, { city: "Gainesville", county: "Hall" }),
+  ]);
   featuredCities = (await getFeaturedListings(20)).map((l) => l.city).sort();
 });
 
 afterAll(closeDb);
 
 describe("getFeaturedListings", () => {
-  it("keeps the firm's listings and firm-area homes, and nothing else", () => {
-    expect(featuredCities).toEqual(["Braselton", "Cumming", "Royston", "Valdosta"]);
+  it("keeps corridor homes and nothing else, the firm's own Royston listing included", () => {
+    expect(featuredCities).toEqual(["Braselton", "Cumming", "Gainesville"]);
   });
 
-  it("agrees with isFirmArea for every feed listing", async () => {
+  it("agrees with isCorridorListing for every listing, as does getNewestListings", async () => {
     const rows = await db
       .select({
         id: listings.id,
@@ -57,14 +60,14 @@ describe("getFeaturedListings", () => {
         county: listings.county,
         neighborhood: listings.neighborhood,
         waterBodyName: listings.waterBodyName,
-        isCompanyListing: listings.isCompanyListing,
       })
       .from(listings);
     const featuredIds = new Set((await getFeaturedListings(20)).map((l) => l.id));
+    const newestIds = new Set((await getNewestListings(20)).map((l) => l.id));
     for (const r of rows) {
-      expect(featuredIds.has(r.id), `${r.city}, ${r.county}, ${r.neighborhood}`).toBe(
-        r.isCompanyListing || isFirmArea(r),
-      );
+      const at = `${r.city}, ${r.county}, ${r.neighborhood}`;
+      expect(featuredIds.has(r.id), at).toBe(isCorridorListing(r));
+      expect(newestIds.has(r.id), at).toBe(isCorridorListing(r));
     }
   });
 });

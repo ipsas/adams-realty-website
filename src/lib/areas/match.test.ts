@@ -138,7 +138,9 @@ describe("county scoping", () => {
   it("keeps Georgia listings with no county, or in one of the area's counties", () => {
     const { sql, params } = dialect.sqlToQuery(inAreaCounties(area("Jefferson")));
     expect(
-      sql.startsWith(`(upper(btrim("listings"."state")) in ($1, $2) and ("listings"."county" is null or `),
+      sql.startsWith(
+        `(upper(btrim("listings"."state")) in ($1, $2) and ("listings"."county" is null or `,
+      ),
     ).toBe(true);
     expect(params).toEqual(["GA", "GEORGIA", "jackson"]);
   });
@@ -194,6 +196,35 @@ describe("areaKeyRows", () => {
       { slug: "lake-hartwell", kind: "neighborhood", key: "lake hartwell", counties: lake },
       { slug: "lake-hartwell", kind: "neighborhood", key: "hartwell lake", counties: lake },
     ]);
+  });
+});
+
+describe("whole-county guides", () => {
+  const hall = area("Hall County");
+
+  it("match on the county alone: no names, and no listing without a county", () => {
+    expect(areaMatchKeys(hall)).toEqual({ neighborhoods: [], cities: [] });
+    const { sql, params } = dialect.sqlToQuery(areaCondition(hall));
+    expect(sql).toBe(
+      `(((lower("listings"."county") like $1) and ` +
+        `regexp_replace(btrim(regexp_replace(lower("listings"."county"), '[^a-z0-9]+', ' ', 'g')), ' county$', '') = any(array[$2]::text[])) ` +
+        `and upper(btrim("listings"."state")) in ($3, $4))`,
+    );
+    expect(params).toEqual(["hall%", "hall", "GA", "GEORGIA"]);
+  });
+
+  it("emit one county key row", () => {
+    expect(areaKeyRows([hall])).toEqual([
+      { slug: "hall-county", kind: "county", key: "hall", counties: ["hall"] },
+    ]);
+  });
+
+  it("are found by name, and named by the county in an agent's service areas", () => {
+    expect(findArea("hall county")?.slug).toBe("hall-county");
+    expect(serviceAreaKeys(hall)).toEqual(["hall county"]);
+    // A town's own guide comes first for a listing in it.
+    expect(guideForLocation(null, "Gainesville", "Hall")?.slug).toBe("gainesville");
+    expect(guideForLocation(null, "Lula", "Hall")).toBeUndefined();
   });
 });
 

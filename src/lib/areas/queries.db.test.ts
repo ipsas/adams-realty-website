@@ -1,10 +1,11 @@
-import { and, count, eq, isNull } from "drizzle-orm";
+import { and, count, eq, isNull, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { townGuide, type Area } from "@/config/areas";
+import { findArea, townGuide, type Area } from "@/config/areas";
 import { db } from "@/db";
 import { listings } from "@/db/schema";
-import { getCachedPopularAreas } from "@/lib/listings/cached";
-import { getPopularAreas } from "@/lib/listings/queries";
+import { getCachedCorridorSummaries } from "@/lib/listings/cached";
+import { getTopCities } from "@/lib/listings/queries";
+import type { NormalizedMedia } from "@/lib/mls/types";
 import { closeDb, createSource, insertListings, listing, resetDb } from "@/test/db/helpers";
 import { areaCondition } from "./match";
 import {
@@ -12,6 +13,7 @@ import {
   getAreaListingCount,
   getAreaListings,
   getAreaStats,
+  getCorridorTotals,
 } from "./queries";
 
 vi.mock("next/cache", () => ({ unstable_cache: (fn: () => unknown) => fn }));
@@ -68,7 +70,12 @@ const comer = area({
   counties: ["Madison"],
 });
 
+const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+
 let i = 0;
+const photo = (url: string): NormalizedMedia[] => [
+  { sourceKey: null, url, kind: "photo", caption: null, width: null, height: null, sortOrder: 0 },
+];
 const home = (over: Parameters<typeof listing>[1]) => listing(++i, { city: "Elsewhere", ...over });
 
 beforeAll(async () => {
@@ -146,6 +153,41 @@ beforeAll(async () => {
     // Comer: only such listings.
     home({ city: "Comer", county: "Madison", addressLine1: "0 Main St", livingAreaSqft: 1_500 }),
     home({ city: "Comer", county: "Madison", listPrice: 2_500_000, livingAreaSqft: null }),
+    // Buford, a corridor town in two counties: three real homes and the same two kinds of junk.
+    home({
+      city: "Buford",
+      county: "Hall",
+      listPrice: 200_000,
+      livingAreaSqft: 1_800,
+      media: photo("https://img.example/200.jpg"),
+      sourceModifiedAt: new Date("2026-03-04T05:06:07Z"),
+    }),
+    home({
+      city: "Buford",
+      county: "Gwinnett",
+      listPrice: 300_000,
+      livingAreaSqft: 1_800,
+      media: photo("https://img.example/300.jpg"),
+    }),
+    home({ city: "Buford", county: "Gwinnett", listPrice: 400_000, livingAreaSqft: 1_800 }),
+    home({
+      city: "Buford",
+      county: "Gwinnett",
+      addressLine1: "0 Main St",
+      listPrice: 6_000_000,
+      livingAreaSqft: 2_000,
+    }),
+    home({ city: "Buford", county: "Gwinnett", listPrice: 5_000_000, livingAreaSqft: null }),
+    // Sold in Gainesville: one lately, one long ago.
+    ...[daysAgo(10), daysAgo(900)].map((closeDate) =>
+      home({
+        city: "Gainesville",
+        county: "Hall",
+        status: "closed",
+        closeDate,
+        closePrice: 250_000,
+      }),
+    ),
   ]);
 });
 afterAll(closeDb);
@@ -189,7 +231,9 @@ describe("getAreaStats", () => {
     expect(stats.medianListPrice).toBe(300_000);
     expect(stats.maxListPrice).toBe(400_000);
     const homes = await getAreaListings(royston);
-    expect(homes.map((h) => h.listPrice).sort((a, b) => a - b)).toEqual([200_000, 300_000, 400_000]);
+    expect(homes.map((h) => h.listPrice).sort((a, b) => a - b)).toEqual([
+      200_000, 300_000, 400_000,
+    ]);
     expect((await getAreaFeaturedListing(royston))?.listPrice).toBe(400_000);
   });
 
@@ -203,21 +247,59 @@ describe("getAreaStats", () => {
   });
 });
 
-describe("home page town tiles", () => {
-  it("show a town's guide numbers, junk left out (QA R36 D-L1)", async () => {
-    const guide = townGuide("Royston")!;
-    const stats = (await getAreaStats([guide])).get(guide.slug)!;
-    expect(stats.forSale).toBe(3);
-    expect(stats.medianListPrice).toBe(300_000);
+describe("getAreaStats' photos and date", () => {
+  const oneHome = area({ slug: "buford-hall", name: "Buford", city: "Buford", counties: ["Hall"] });
 
-    const tile = (await getCachedPopularAreas(50)).find((a) => a.city === "Royston");
-    expect(tile).toMatchObject({ count: stats.forSale, medianPrice: stats.medianListPrice });
-    // The raw city pool is the guides' too: the two junk listings never count.
-    const row = (await getPopularAreas(50)).find((a) => a.city === "Royston");
-    expect(row).toMatchObject({ count: 3, medianPrice: 300_000 });
+  it("lists photos dearest first, and leads with the first", async () => {
+    const stats = (await getAreaStats([townGuide("Buford")!])).get("buford")!;
+    expect(stats.photos).toEqual(["https://img.example/300.jpg", "https://img.example/200.jpg"]);
+    expect(stats.photo).toBe("https://img.example/300.jpg");
   });
 
-  it("leave out a town whose guide has nothing for sale", async () => {
-    expect((await getCachedPopularAreas(50)).map((a) => a.city)).not.toContain("Comer");
+  it("dates an area by the MLS's change, not when our row was written", async () => {
+    const stats = (await getAreaStats([oneHome])).get("buford-hall")!;
+    expect(stats.lastUpdated).toEqual(new Date("2026-03-04T05:06:07Z"));
+  });
+});
+
+describe("the Hall County guide", () => {
+  it("takes every listing in its county, whatever the town", async () => {
+    const hall = findArea("Hall County")!;
+    const stats = (await getAreaStats([hall, townGuide("Buford")!])).get("hall-county")!;
+    // Hoschton (Reunion) and Buford, not Buford's Gwinnett homes.
+    expect(stats.forSale).toBe(2);
+    expect(await direct(hall)).toBe(2);
+    expect((await getAreaListings(hall)).map((h) => h.city).sort()).toEqual(["Buford", "Hoschton"]);
+  });
+
+  it("can use the county index", async () => {
+    const plan = await db.transaction(async (tx) => {
+      await tx.execute(sql`set local enable_seqscan = off`);
+      const where = areaCondition(findArea("Hall County")!);
+      return tx.execute(sql`explain select 1 from ${listings} where ${where}`);
+    });
+    expect(JSON.stringify(plan.rows)).toContain("listings_county_idx");
+  });
+});
+
+describe("getCorridorTotals", () => {
+  it("counts a home in two guides once, junk and everywhere else left out", async () => {
+    // The Hoschton home is Braselton's and Hall County's; Hall's Buford home is both's.
+    expect(await getCorridorTotals()).toEqual({ forSale: 4, sold: 1 });
+  });
+});
+
+describe("home page tiles and /areas", () => {
+  it("show each corridor guide's own numbers, junk left out (QA R36 D-L1)", async () => {
+    const summaries = await getCachedCorridorSummaries();
+    const buford = summaries.find((s) => s.area.slug === "buford")!;
+    expect(buford.stats).toMatchObject({ forSale: 3, medianListPrice: 300_000 });
+    expect(summaries.map((s) => s.area.slug)).not.toContain("royston");
+  });
+
+  it("leave Royston and Franklin County's towns out of the footer's too", async () => {
+    const shown = (await getTopCities(50)).map((c) => c.city);
+    expect(shown).toContain("Jefferson");
+    for (const town of ["Royston", "Carnesville", "Lavonia"]) expect(shown).not.toContain(town);
   });
 });

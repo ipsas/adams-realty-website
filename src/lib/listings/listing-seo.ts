@@ -5,6 +5,7 @@
  * "missing fact" case is unit-tested (listing-seo.test.ts).
  */
 import { areaHref } from "@/config/areas";
+import { corridorGuide } from "@/config/corridor";
 import { site } from "@/config/site";
 import { guideForLocation } from "@/lib/areas/match";
 import {
@@ -85,12 +86,12 @@ export type ListingBreadcrumbInput = Pick<
   "addressLine1" | "unitNumber" | "hideAddress" | "city" | "state"
 > & { slug: string; county: string | null; neighborhood: string | null };
 
-/** A crumb without `href` is plain text: it would link only to a noindex search. */
+/** A crumb without `href` is plain text: it would link only to a noindex search or guide. */
 export type Breadcrumb = { name: string; href?: string };
 
-/** A town or neighborhood crumb, linked only when we publish an area guide for it. */
+/** A town or neighborhood crumb, linked only when it has an indexed area guide. */
 function placeCrumb(place: string, county: string | null): Breadcrumb {
-  const guide = guideForLocation(null, place, county);
+  const guide = corridorGuide(guideForLocation(null, place, county));
   return guide ? { name: place, href: areaHref(guide) } : { name: place };
 }
 

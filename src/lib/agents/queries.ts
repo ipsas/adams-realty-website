@@ -1,5 +1,6 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import { cache } from "react";
+import { shownServiceAreas } from "@/config/corridor";
 import { db } from "@/db";
 import { agents, listings } from "@/db/schema";
 import { displayAgentEmail } from "@/lib/agents/display-email";
@@ -30,7 +31,11 @@ export async function getAgents() {
     .from(agents)
     .where(eq(agents.isActive, true))
     .orderBy(asc(agents.sortOrder), asc(agents.name));
-  return rows.map((a) => ({ ...a, email: displayAgentEmail(a) }));
+  return rows.map((a) => ({
+    ...a,
+    email: displayAgentEmail(a),
+    serviceAreas: shownServiceAreas(a.serviceAreas),
+  }));
 }
 
 export const getAgentBySlug = cache(async (slug: string) => {
@@ -42,6 +47,7 @@ export const getAgentBySlug = cache(async (slug: string) => {
   if (!agent) return null;
   // The page and its JSON-LD show the firm's fixed email for this agent, if any.
   agent.email = displayAgentEmail(agent);
+  agent.serviceAreas = shownServiceAreas(agent.serviceAreas);
   const [stats] = await db
     .select({
       active: sql<number>`count(*) filter (where ${listings.status} in ('active','coming_soon'))::int`,

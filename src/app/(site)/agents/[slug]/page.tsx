@@ -39,7 +39,7 @@ export async function generateMetadata(props: PageProps<"/agents/[slug]">): Prom
     // An agent without a bio yet gets a plain line of fact, not invented copy.
     description:
       bioExcerpt(bio) ??
-      `${name}, ${title ?? "agent"} at ${site.legalName} in ${site.address.city}, Georgia.`,
+      `${name}, ${title ?? "agent"} at ${site.legalName}, serving ${site.market.region}.`,
     alternates: { canonical: `/agents/${slug}` },
     openGraph: {
       url: `/agents/${slug}`,

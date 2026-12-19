@@ -205,9 +205,10 @@ Use your model table: Opus High for the work packages, and Xhigh if one gets stu
       Demo-data mode is on wherever `SEED_DEMO_DATA=1`. Once the real MLS listings are live,
       do both together in Vercel: **remove `PREVIEW_PASSWORD`** and **set
       `DEMO_DATA_MODE=off`** (or remove `SEED_DEMO_DATA`), then redeploy. Check, in a private
-      window, that `/` opens the home page instead of the coming-soon page, that `/robots.txt` lists the
-      `/homes/sitemap/…` chunks again (not `Disallow: /`) and that a listing page no longer
-      sends `X-Robots-Tag: noindex`. Then submit `/robots.txt`'s sitemaps in
+      window, that `/` opens the home page instead of the coming-soon page, that `/robots.txt` no longer
+      says `Disallow: /`, that `/sitemap.xml` lists a `/homes/sitemap/…` file and that a
+      Gainesville listing page no longer sends `X-Robots-Tag: noindex`. Then submit
+      `/sitemap.xml` in
       [Google Search Console](https://search.google.com/search-console) and
       [Bing Webmaster Tools](https://www.bing.com/webmasters) (check whether Search Console is
       already set up for the domain). If any sample page was indexed before this mode existed,

@@ -15,6 +15,8 @@ export const metadata: Metadata = {
   description: `Every town and city in ${site.coverage.name} with homes for sale on ${site.name}, grouped by county, with listings from ${site.mls.name}.`,
   alternates: { canonical: "/places" },
   openGraph: pageOpenGraph("/places"),
+  // A statewide town list: browsable, but only the corridor is indexed (src/config/corridor.ts).
+  robots: { index: false, follow: true },
 };
 
 /**

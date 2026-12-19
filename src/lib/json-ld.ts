@@ -22,7 +22,6 @@ export type FirmSettings = {
   legalName: string;
   phone: string;
   email: string;
-  address: { line1: string; city: string; state: string; postalCode: string };
   hours: string | null;
   brokerLicense: string | null;
   /** `slug` is the broker's agent page (/agents/<slug>). */
@@ -73,7 +72,6 @@ export type RealEstateAgentJsonLd = {
   image: string;
   telephone: string;
   email: string;
-  address: PostalAddress;
   openingHoursSpecification?: OpeningHoursSpecification[];
   identifier?: PropertyValue;
   areaServed?: (AdministrativeArea | City)[];
@@ -292,8 +290,9 @@ const CORRIDOR_CITIES = [
 ] as const;
 
 /**
- * Hall County (when served), then the corridor cities, then the other counties in their given
- * order. The caller omits areaServed, cities included, when there are no counties.
+ * Hall County (when served), then the corridor cities: the places the site is indexed for
+ * (src/config/corridor.ts), not every county the firm serves. The caller omits areaServed,
+ * cities included, when there are no counties.
  */
 function areaServed(market: FirmSettings["market"]): (AdministrativeArea | City)[] {
   const county = (name: string): AdministrativeArea => ({
@@ -307,7 +306,6 @@ function areaServed(market: FirmSettings["market"]): (AdministrativeArea | City)
   return [
     ...(market.counties.includes(CORRIDOR_COUNTY) ? [county(CORRIDOR_COUNTY)] : []),
     ...cities,
-    ...market.counties.filter((c) => c !== CORRIDOR_COUNTY).map((c) => county(c)),
   ];
 }
 
@@ -323,11 +321,12 @@ export function agentId(baseUrl: string, slug: string): string {
   return `${trimSlash(baseUrl)}/agents/${slug}#person`;
 }
 
+/** The firm, by the area it serves: no postal address, which only the footer shows. */
 export function organizationJsonLd(
   baseUrl: string,
   settings: FirmSettings = site,
 ): RealEstateAgentJsonLd {
-  const { address, hours, brokerLicense, market } = settings;
+  const { hours, brokerLicense, market } = settings;
   const opening = parseOfficeHours(hours);
   return {
     "@context": "https://schema.org",
@@ -342,14 +341,6 @@ export function organizationJsonLd(
     image: absolute(baseUrl, OG_DEFAULT_IMAGE.url),
     telephone: intlDashed(settings.phone),
     email: settings.email,
-    address: {
-      "@type": "PostalAddress",
-      ...(address.line1.trim() ? { streetAddress: address.line1.trim() } : {}),
-      addressLocality: address.city,
-      addressRegion: address.state,
-      ...(address.postalCode.trim() ? { postalCode: address.postalCode.trim() } : {}),
-      addressCountry: "US",
-    },
     ...(opening
       ? {
           openingHoursSpecification: [

@@ -48,6 +48,8 @@ export type UpsertResult = {
   created: boolean;
   /** False when `skipUnchanged` left the row untouched. */
   written: boolean;
+  /** New, back on the market, or with a new price or status (`diffEvents`): worth telling search engines. */
+  eventful: boolean;
   /** Rows written to listing_media and open_houses (deletes not counted). */
   mediaRowsWritten: number;
   /** Values of the listing (and its media) the sanitizer stored as null. */
@@ -154,6 +156,7 @@ export async function upsertListings(
         id: previous.id,
         created: false,
         written: false,
+        eventful: false,
         mediaRowsWritten: 0,
         nulled: nulledByKey.get(n.listingKey)!,
       });
@@ -230,6 +233,7 @@ export async function upsertListings(
       const previous = previousByKey.get(n.listingKey);
       events.push(...diffEvents(saved.get(n.listingKey)!, previous ?? null, n, now));
     }
+    const eventful = new Set(events.map((e) => e.listingId));
     for (const batch of chunk(events, 3_000)) await tx.insert(listingEvents).values(batch);
 
     // Media and open houses: rewritten only when the lists differ from what's stored.
@@ -291,6 +295,7 @@ export async function upsertListings(
         id,
         created: isNew,
         written: true,
+        eventful: eventful.has(id),
         mediaRowsWritten:
           (mediaChanged ? n.media.length : 0) + (opensChanged ? n.openHouses.length : 0),
         nulled: nulledByKey.get(n.listingKey)!,

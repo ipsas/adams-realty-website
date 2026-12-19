@@ -41,18 +41,14 @@ test("location autocomplete suggests lakes and towns", async ({ page }) => {
   await expect(page.getByRole("option", { name: /Flowery Branch/ }).first()).toBeVisible();
 });
 
-test("area guides are grouped by county and link to a town guide", async ({ page }) => {
+test("the area guides page links to a town guide", async ({ page }) => {
   await page.goto("/areas");
-  await expect(page.getByRole("heading", { level: 2, name: "Franklin County" })).toBeVisible();
-  await expect(
-    page.getByRole("heading", { level: 2, name: "Lake Hartwell & Hart County" }),
-  ).toBeVisible();
   await page
-    .getByRole("link", { name: /^Royston/ })
+    .getByRole("link", { name: /^Gainesville/ })
     .first()
     .click();
-  await expect(page).toHaveURL(/\/areas\/royston$/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Royston");
+  await expect(page).toHaveURL(/\/areas\/gainesville$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Gainesville");
   await expect(page.getByText("Andrea Anderegg").first()).toBeVisible();
 });
 

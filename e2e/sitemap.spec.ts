@@ -1,23 +1,19 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { CORRIDOR_SLUGS } from "../src/config/corridor";
 
-/** Listing URLs live in fixed chunks, /homes/sitemap/0.xml … 11.xml (src/lib/listings/sitemap-chunks.ts). */
+/**
+ * robots.txt names one sitemap index, /sitemap.xml (src/lib/seo/sitemaps.ts): a file per class of
+ * page, and the corridor's listings in /homes/sitemap/<id>.xml (src/lib/listings/sitemap-chunks.ts).
+ */
 
 const locs = (xml: string) => [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
 const path = (url: string) => new URL(url).pathname;
 
-async function listingSitemapPaths(request: APIRequestContext) {
-  const robots = await (await request.get("/robots.txt")).text();
-  const chunks = [...robots.matchAll(/^Sitemap: (\S+\/homes\/sitemap\/\d+\.xml)$/gm)].map((m) =>
-    path(m[1]),
-  );
-  expect(chunks).toEqual(Array.from({ length: 12 }, (_, id) => `/homes/sitemap/${id}.xml`));
-  const perChunk: string[][] = [];
-  for (const chunk of chunks) {
-    const res = await request.get(chunk);
-    expect(res.status()).toBe(200);
-    perChunk.push(locs(await res.text()).map(path));
-  }
-  return perChunk;
+async function sitemapPaths(request: APIRequestContext, url: string) {
+  const res = await request.get(url);
+  expect(res.status(), url).toBe(200);
+  expect(res.headers()["content-type"], url).toContain("xml");
+  return locs(await res.text()).map(path);
 }
 
 async function firstCardPath(page: Page, search: string) {
@@ -27,33 +23,71 @@ async function firstCardPath(page: Page, search: string) {
   return href!;
 }
 
-test("robots.txt lists every listing sitemap chunk, and together they hold each live listing once", async ({
+/** The page's robots meta content, or null when it has none (indexable). */
+async function robotsMeta(page: Page, url: string) {
+  expect((await page.goto(url))?.status(), url).toBe(200);
+  const meta = page.locator('meta[name="robots"]');
+  return (await meta.count()) ? meta.first().getAttribute("content") : null;
+}
+
+test("robots.txt lists the sitemap index, and every sitemap in it opens", async ({ request }) => {
+  const robots = await (await request.get("/robots.txt")).text();
+  const listed = [...robots.matchAll(/^Sitemap: (\S+)$/gm)].map((m) => path(m[1]));
+  expect(listed).toEqual(["/sitemap.xml"]);
+  const files = await sitemapPaths(request, "/sitemap.xml");
+  expect(files.slice(0, 6)).toEqual(
+    ["pages", "areas", "facets", "schools", "sell", "guides"].map((c) => `/sitemaps/${c}.xml`),
+  );
+  // The demo feed fits in the first listing chunk; empty ones aren't listed.
+  expect(files.slice(6)).toEqual(["/homes/sitemap/0.xml"]);
+  for (const file of files) await sitemapPaths(request, file);
+  expect((await request.get("/homes/sitemap/1.xml")).status()).toBe(404);
+});
+
+test("the listing sitemap holds corridor homes for sale once each, and those pages are indexable", async ({
   page,
   request,
 }) => {
-  const perChunk = await listingSitemapPaths(request);
-  const all = perChunk.flat();
-  // The demo feed fits in the first chunk; the rest exist, empty, for a statewide feed.
-  expect(perChunk[0].length).toBeGreaterThan(100);
-  expect(perChunk.slice(1).every((c) => c.length === 0)).toBe(true);
+  const all = await sitemapPaths(request, "/homes/sitemap/0.xml");
+  expect(all.length).toBeGreaterThan(10);
   expect(new Set(all).size).toBe(all.length);
   for (const p of all) expect(p).toMatch(/^\/homes\/[a-z0-9-]+$/);
 
-  expect(all).toContain(await firstCardPath(page, "/homes?ourListings=1"));
-  expect(all).toContain(await firstCardPath(page, "/homes?mode=rent"));
-  // Sold homes aren't listed.
-  expect(all).not.toContain(await firstCardPath(page, "/homes?mode=sold"));
-
-  // A sitemap URL opens its property page.
-  const res = await request.get(all[0]);
-  expect(res.status()).toBe(200);
+  const inside = await firstCardPath(page, "/homes?q=Gainesville");
+  expect(all).toContain(inside);
+  expect(await robotsMeta(page, inside)).toBeNull();
+  // Sold homes, and homes anywhere else, aren't listed; their pages say noindex.
+  for (const search of ["/homes?mode=sold", "/homes?q=Royston", "/homes?q=Savannah"]) {
+    const outside = await firstCardPath(page, search);
+    expect(all, search).not.toContain(outside);
+    expect(await robotsMeta(page, outside), search).toBe("noindex, follow");
+  }
 });
 
-test("the main sitemap keeps pages and agents, and no listing URLs", async ({ request }) => {
-  const res = await request.get("/sitemap.xml");
-  expect(res.status()).toBe(200);
-  const paths = locs(await res.text()).map(path);
+test("only the corridor's guides are in the sitemap, on /areas and indexable", async ({
+  page,
+  request,
+}) => {
+  const guides = CORRIDOR_SLUGS.map((slug) => `/areas/${slug}`);
+  const listed = await sitemapPaths(request, "/sitemaps/areas.xml");
+  expect([...listed].sort()).toEqual(["/areas", ...guides].sort());
+
+  await page.goto("/areas");
+  const linked = await page
+    .locator("main a[href^='/areas/']")
+    .evaluateAll((els) => [...new Set(els.map((e) => e.getAttribute("href")!))]);
+  expect(linked.sort()).toEqual([...guides].sort());
+  for (const guide of guides) expect(await robotsMeta(page, guide), guide).toBeNull();
+  for (const other of ["/areas/royston", "/areas/lavonia", "/areas/hartwell", "/places"]) {
+    expect(await robotsMeta(page, other), other).toBe("noindex, follow");
+  }
+});
+
+test("the pages sitemap keeps pages and agents: no /places, guide or listing", async ({
+  request,
+}) => {
+  const paths = await sitemapPaths(request, "/sitemaps/pages.xml");
   expect(paths).toContain("/homes");
   expect(paths.some((p) => /^\/agents\/[a-z0-9-]+$/.test(p))).toBe(true);
-  expect(paths.filter((p) => /^\/homes\/.+/.test(p))).toEqual([]);
+  expect(paths.filter((p) => /^\/(homes\/|areas|places)/.test(p))).toEqual([]);
 });

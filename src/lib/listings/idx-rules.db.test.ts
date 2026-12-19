@@ -51,7 +51,7 @@ function inStatus(key: number, status: Status, over: Partial<NormalizedListing> 
   return listing(key, {
     status,
     city: "Ruleton",
-    county: "Clarke",
+    county: "Hall",
     latitude: 33.9 + key / 10_000,
     longitude: -83.4,
     listDate: daysAgo(5),
@@ -178,10 +178,7 @@ describe("hidden listings stay off every public surface, the firm's own included
   it("the listing sitemap", async () => {
     const slugs = new Set((await getListingSitemapChunk(0, 1000)).map((r) => r.slug));
     for (const label of labels.values()) {
-      // The feed's rows are someone else's, in Clarke County, outside the firm's area,
-      // so only the firm's own (manual) live listings are offered.
-      const shown = PUBLIC_LIVE.includes(label) && label.startsWith("manual:");
-      expect(slugs.has(await slugOf(label)), label).toBe(shown);
+      expect(slugs.has(await slugOf(label)), label).toBe(PUBLIC_LIVE.includes(label));
     }
   });
 
@@ -192,7 +189,7 @@ describe("hidden listings stay off every public surface, the firm's own included
     ]);
     expect(await getTopCities()).toEqual([{ city: "Ruleton", count: 2 }]);
     expect(await getPlacesIndex()).toEqual([
-      { county: "Clarke", cities: [{ city: "Ruleton", count: 2 }] },
+      { county: "Hall", cities: [{ city: "Ruleton", count: 2 }] },
     ]);
     expect((await getMarketStats()).active).toBe(2);
   });

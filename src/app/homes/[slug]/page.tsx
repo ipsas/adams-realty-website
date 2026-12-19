@@ -696,9 +696,8 @@ export default async function ListingPage(props: PageProps<"/homes/[slug]">) {
                   <div className="mb-5" data-out-of-area>
                     <h2 className="font-display-tight text-xl text-ink">Ask a question</h2>
                     <p className="mt-1 text-sm text-muted">
-                      {site.name} is based in {site.address.city} and works mainly in{" "}
-                      {site.market.region}. Send us your question about this home and our office
-                      will get back to you.
+                      {site.name} works mainly in {site.market.region}. Send us your question about
+                      this home and our office will get back to you.
                     </p>
                   </div>
                 )}

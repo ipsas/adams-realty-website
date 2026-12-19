@@ -22,11 +22,18 @@ statements about the firm stay Northeast Georgia. See README.md for setup and AR
 - Search is URL-driven: `src/lib/search/params.ts` parses/serializes criteria; `query.ts` builds SQL.
 - Market/brand settings live in `src/config/site.ts`: `coverage` (Georgia) is what the listings cover,
   `market` (Northeast Georgia, America/New_York) is the firm; Georgia MLS office `ADAM01`. Firm copy
-  uses `market`, never `coverage`. Never hard-code a town list: towns come from the listings
-  (`getTopCities`, `/places`). Tours and "our agents" claims only in the firm's area
+  uses `market`, never `coverage`. Tours and "our agents" claims only in the firm's area
   (`isFirmArea`/`offersTours`). No "monthly cost" wording on the home page.
   The company facts in `site.ts` are real (hours, GREC license 6079 and the DMCA agent were
   provided by Adams Realty on 2026-10-02); anything not there is unknown — never invent it.
+- Search engines index only the corridor: the nine places in `src/config/corridor.ts`, their guides
+  and their listings (`isCorridorListing`/`corridorCondition`). Every other guide, `/places` and every
+  other listing, the firm's own included, stays 200 with `noindex, follow`, out of the sitemaps
+  (`src/lib/seo/sitemaps.ts`) and unlinked as a guide from indexed pages (`corridorGuide`). Don't
+  mention Royston or Franklin County in indexed copy outside the footer. Any other town list comes
+  from the listings (`getTopCities`, `/places`), never from code.
+- IndexNow pings (`src/lib/seo/indexnow.ts`) go out only from the live site; tests mock `fetch`, and
+  `npm run indexnow:bulk -- --live` is the owner's to run.
 - Georgia MLS IDX rules (ARCHITECTURE.md → "Georgia MLS display rules"): every public listing
   query starts from `publicListing()`/`publicConditions()` (`src/lib/listings/visibility.ts`),
   photos go through `allowedPhotos`, every listing display names the listing firm in `text-sm`,

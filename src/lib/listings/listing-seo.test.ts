@@ -174,32 +174,44 @@ describe("listingBreadcrumbs and listingBreadcrumbJsonLd", () => {
     return visible;
   }
 
+  const gainesvilleHome = { ...crumbHome, city: "Gainesville", county: "Hall" };
+
   it("is Homes, the town and the neighborhood in market", () => {
-    const visible = expectJsonLdMatchesVisible(crumbHome);
+    const visible = expectJsonLdMatchesVisible(gainesvilleHome);
     expect(visible).toEqual([
       { name: "Homes", href: "/homes" },
-      { name: "Royston", href: "/areas/royston" },
+      { name: "Gainesville", href: "/areas/gainesville" },
       { name: "Oak Hills" },
     ]);
   });
 
   it("links a guide town to its area guide, in the JSON-LD too", () => {
-    const visible = expectJsonLdMatchesVisible({ ...crumbHome, neighborhood: null });
+    const l = { ...gainesvilleHome, neighborhood: null };
+    const visible = expectJsonLdMatchesVisible(l);
     expect(visible).toEqual([
       { name: "Homes", href: "/homes" },
-      { name: "Royston", href: "/areas/royston" },
+      { name: "Gainesville", href: "/areas/gainesville" },
     ]);
-    expect(listingBreadcrumbJsonLd({ ...crumbHome, neighborhood: null }, base).itemListElement)
-      .toEqual([
-        { "@type": "ListItem", position: 1, name: "Homes", item: `${base}/homes` },
-        { "@type": "ListItem", position: 2, name: "Royston", item: `${base}/areas/royston` },
-        {
-          "@type": "ListItem",
-          position: 3,
-          name: "12 Oak St",
-          item: `${base}/homes/${crumbHome.slug}`,
-        },
+    expect(listingBreadcrumbJsonLd(l, base).itemListElement).toEqual([
+      { "@type": "ListItem", position: 1, name: "Homes", item: `${base}/homes` },
+      { "@type": "ListItem", position: 2, name: "Gainesville", item: `${base}/areas/gainesville` },
+      { "@type": "ListItem", position: 3, name: "12 Oak St", item: `${base}/homes/${l.slug}` },
+    ]);
+  });
+
+  it("shows a town whose guide isn't indexed as text, like one without a guide", () => {
+    for (const [city, county] of [
+      ["Royston", "Franklin"],
+      ["Lavonia", "Franklin"],
+      ["Hartwell", "Hart"],
+      ["Jefferson", "Jackson"],
+    ]) {
+      const l = { ...crumbHome, city, county, neighborhood: null };
+      expect(expectJsonLdMatchesVisible(l)).toEqual([
+        { name: "Homes", href: "/homes" },
+        { name: city },
       ]);
+    }
   });
 
   it("shows a town without a guide as text and leaves it out of the JSON-LD", () => {
@@ -217,12 +229,12 @@ describe("listingBreadcrumbs and listingBreadcrumbJsonLd", () => {
   });
 
   it("links a guide neighborhood under a town without a guide", () => {
-    const l = { ...crumbHome, city: "Bowersville", county: "Hart", neighborhood: "Hartwell" };
+    const l = { ...crumbHome, city: "Lula", county: "Hall", neighborhood: "Gainesville" };
     const visible = expectJsonLdMatchesVisible(l);
     expect(visible).toEqual([
       { name: "Homes", href: "/homes" },
-      { name: "Bowersville" },
-      { name: "Hartwell", href: "/areas/hartwell" },
+      { name: "Lula" },
+      { name: "Gainesville", href: "/areas/gainesville" },
     ]);
     expect(listingBreadcrumbJsonLd(l, base).itemListElement.map((c) => c.position)).toEqual([
       1, 2, 3,

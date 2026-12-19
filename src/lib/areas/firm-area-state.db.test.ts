@@ -7,7 +7,7 @@ import { formTokenSecret, issueFormToken } from "@/lib/form-token";
 import { submitInquiry } from "@/lib/leads/submit";
 import { listingRobots } from "@/lib/listings/indexing";
 import { getFeaturedListings, getListingBySlug } from "@/lib/listings/queries";
-import { countSitemapListings, getListingSitemapChunk } from "@/lib/listings/sitemap-query";
+import { getListingSitemapChunk } from "@/lib/listings/sitemap-query";
 import { closeDb, createSource, insertListings, listing, resetDb } from "@/test/db/helpers";
 import { offersTours } from "./firm-area";
 import { getAreaListings, getAreaStats } from "./queries";
@@ -55,7 +55,10 @@ beforeAll(async () => {
     feed.map(({ key, ...where }) => listing(key, { neighborhood: null, listDate, ...where })),
   );
   feed.forEach((f, i) => ids.set(f.key, feedIds[i]));
-  await db.update(listings).set({ state: "Georgia" }).where(eq(listings.id, ids.get(7)!));
+  await db
+    .update(listings)
+    .set({ state: "Georgia" })
+    .where(eq(listings.id, ids.get(7)!));
   // Adams Realty's own listing (manual source), out of state.
   const adams = await createSource({ slug: "adams", kind: "manual", config: {} });
   [companyId] = await insertListings(adams, [
@@ -72,37 +75,34 @@ const keysOf = (rowIds: string[]) =>
   [...ids].filter(([, id]) => rowIds.includes(id)).map(([key]) => key);
 
 const firmKeys = GA_FIRM.map((l) => l.key);
+/** The one in the corridor (src/config/corridor.ts): Gainesville, Hall County. */
+const CORRIDOR_KEY = 3;
 const outKeys = OUT_OF_STATE.map((l) => l.key);
 
 describe("Handpicked by our agents", () => {
-  it("holds Georgia's firm-area homes only", async () => {
+  it("holds Georgia's corridor homes only, the firm's own included", async () => {
     const featured = (await getFeaturedListings(50)).map((l) => l.id);
-    expect(keysOf(featured).sort((a, b) => a - b)).toEqual(firmKeys);
-    expect(featured).toContain(companyId);
+    expect(keysOf(featured)).toEqual([CORRIDOR_KEY]);
+    expect(featured).not.toContain(companyId);
   });
 });
 
 describe("the listing sitemap", () => {
-  it("holds Georgia's firm-area homes and the firm's own", async () => {
+  it("holds Georgia's corridor homes only, the firm's own included", async () => {
     const chunk = (await getListingSitemapChunk(0, 1000)).map((r) => r.slug);
-    const want = firmKeys.map((k) => slugs.get(k)!);
-    expect(chunk).toEqual(expect.arrayContaining(want));
-    for (const k of [...outKeys, GA_NO_COUNTY.key]) expect(chunk).not.toContain(slugs.get(k));
-    expect(chunk).toHaveLength(want.length + 1);
-    expect(await countSitemapListings()).toBe(want.length + 1);
+    expect(chunk).toEqual([slugs.get(CORRIDOR_KEY)]);
   });
 });
 
 describe("a listing page", () => {
-  it("offers tours and is indexable in Georgia's firm area only", async () => {
+  it("offers tours in Georgia's firm area only, and is indexable in its corridor only", async () => {
     for (const key of [...firmKeys, ...outKeys]) {
       const detail = await getListingBySlug(slugs.get(key)!);
       expect(detail, String(key)).not.toBeNull();
       const l = detail!.listing;
-      const inArea = firmKeys.includes(key);
-      expect(offersTours(l), `${l.city}, ${l.state}`).toBe(inArea);
+      expect(offersTours(l), `${l.city}, ${l.state}`).toBe(firmKeys.includes(key));
       expect(listingRobots(l, "area"), `${l.city}, ${l.state}`).toEqual(
-        inArea ? undefined : { index: false, follow: true },
+        key === CORRIDOR_KEY ? undefined : { index: false, follow: true },
       );
     }
   });

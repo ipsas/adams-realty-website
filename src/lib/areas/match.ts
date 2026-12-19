@@ -27,6 +27,8 @@ export {
  *   all of Hartwell's market as Lake Hartwell's.
  * - A guide's `cities` (a neighboring town it covers as a section, e.g.
  *   Hoschton in Braselton) also match `listings.city`, county-scoped the same way.
+ * - A whole-county guide (`wholeCounty`: Hall County) matches on `listings.county`
+ *   alone, so it has no name keys and never takes a listing with no county.
  * - A listing with a county must be in one of the area's `counties`. Names
  *   repeat across a statewide feed: a subdivision called "Jefferson" in
  *   Chatham County is not Jefferson, Jackson County. Every listing must be
@@ -34,10 +36,13 @@ export {
  * - Comparisons ignore case and punctuation on both sides (`normalizeAreaName`
  *   and its SQL twin below), so "Hartwell-Lake" in a feed still matches.
  */
-export function areaMatchKeys(area: Pick<Area, "name" | "city" | "aliases" | "cities">): {
+export function areaMatchKeys(
+  area: Pick<Area, "name" | "city" | "aliases" | "cities" | "wholeCounty">,
+): {
   neighborhoods: string[];
   cities: string[];
 } {
+  if (area.wholeCounty) return { neighborhoods: [], cities: [] };
   const neighborhoods = unique([area.name, ...(area.aliases ?? [])].map(normalizeAreaName));
   const city = normalizeAreaName(area.city);
   return {
@@ -114,10 +119,24 @@ export function normalizedMatch(col: AnyColumn, keys: string[]): SQL {
   return sql`(lower(${col}) like any(${textArray(prefilterPatterns(keys))}) and ${normalizedSql(col)} = any(${textArray(keys)}))`;
 }
 
+/** The listing's county is one of `keys` (`normalizeCounty`); never true without a county. */
+function countyMatch(keys: string[]): SQL {
+  // One plain prefix LIKE each: `listings_county_idx` can't serve a LIKE ANY(array).
+  const prefixes = unique(keys.map((k) => `${k.split(" ")[0]}%`));
+  const prefilter = sql.join(
+    prefixes.map((p) => sql`lower(${listings.county}) like ${p}`),
+    sql` or `,
+  );
+  return sql`((${prefilter}) and ${normalizedCountySql(listings.county)} = any(${textArray(keys)}))`;
+}
+
 /** WHERE fragment selecting the listings that belong to `area`. */
 export function areaCondition(
-  area: Pick<Area, "name" | "city" | "aliases" | "cities" | "counties">,
+  area: Pick<Area, "name" | "city" | "aliases" | "cities" | "counties" | "wholeCounty">,
 ): SQL {
+  if (area.wholeCounty) {
+    return sql`(${countyMatch(area.counties.map(normalizeCounty))} and ${inMarketState()})`;
+  }
   const keys = areaMatchKeys(area);
   const parts = [
     normalizedMatch(listings.neighborhood, keys.neighborhoods),
@@ -129,8 +148,8 @@ export function areaCondition(
 
 export type AreaKeyRow = {
   slug: string;
-  /** "neighborhood" keys also match `water_body`. */
-  kind: "neighborhood" | "city";
+  /** "neighborhood" keys also match `water_body`; "county" is a whole-county guide's. */
+  kind: "neighborhood" | "city" | "county";
   key: string;
   /** The area's counties, normalized (`normalizeCounty`). */
   counties: string[];
@@ -142,11 +161,14 @@ export type AreaKeyRow = {
  * instead of an OR across arrays that forces a nested loop.
  */
 export function areaKeyRows(
-  list: Pick<Area, "slug" | "name" | "city" | "aliases" | "cities" | "counties">[],
+  list: Pick<Area, "slug" | "name" | "city" | "aliases" | "cities" | "counties" | "wholeCounty">[],
 ): AreaKeyRow[] {
-  return list.flatMap((a) => {
+  return list.flatMap((a): AreaKeyRow[] => {
     const k = areaMatchKeys(a);
     const counties = a.counties.map(normalizeCounty);
+    if (a.wholeCounty) {
+      return counties.map((key) => ({ slug: a.slug, kind: "county", key, counties }));
+    }
     return [
       ...k.neighborhoods.map((key) => ({
         slug: a.slug,
@@ -165,7 +187,7 @@ export function areaKeyRows(
  * in a rural market often describe their territory by county.
  */
 export function serviceAreaKeys(
-  area: Pick<Area, "name" | "city" | "aliases" | "cities" | "counties">,
+  area: Pick<Area, "name" | "city" | "aliases" | "cities" | "counties" | "wholeCounty">,
 ): string[] {
   const keys = areaMatchKeys(area);
   const counties = area.counties.map((c) => normalizeAreaName(`${c} County`));

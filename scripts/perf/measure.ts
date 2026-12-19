@@ -196,11 +196,10 @@ async function main() {
   for (const term of ["Sav", "Atl", "Ro", "306", "Lake H", "123 Oak"]) {
     await scenario(`suggest '${term}'`, () => queries.getLocationSuggestions(term), [15, 15], rows);
   }
-  await scenario("home getNewestListings(4)", () => queries.getNewestListings(4), [2], rows);
+  // Cached (GA-C2), so no target: they run once per sync, not per request.
+  await scenario("home getNewestListings(4)", () => queries.getNewestListings(4), [], rows);
   await scenario("home getFeaturedListings(8)", () => queries.getFeaturedListings(8), [], rows);
   await scenario("home getMarketStats", () => queries.getMarketStats(), []);
-  await scenario("home getPopularAreas(9)", () => queries.getPopularAreas(9), [], rows);
-  // Cached (GA-C2), so no target: they run once per sync, not per request.
   await scenario("GA-A getTopCities(12)", () => queries.getTopCities(12), [], rows);
   await scenario("GA-A getPlacesIndex()", () => queries.getPlacesIndex(), [], rows);
 

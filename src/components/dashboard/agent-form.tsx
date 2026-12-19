@@ -337,7 +337,7 @@ function AgentFields({
             htmlFor="serviceAreas"
             error={e.serviceAreas}
             className="sm:col-span-2"
-            hint={listHint("Royston, Lake Hartwell, Franklin County")}
+            hint={`${listHint("Gainesville, Lake Lanier, Hall County")} Royston and Franklin County are saved but not shown on the public site.`}
           >
             <Input
               id="serviceAreas"

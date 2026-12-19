@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   LISTING_SITEMAP_CHUNK_SIZE,
-  LISTING_SITEMAP_CHUNKS,
   listingSitemapEntries,
-  listingSitemapUrls,
+  listingSitemapIds,
+  listingSitemapUrl,
 } from "./sitemap-chunks";
 
 describe("listingSitemapEntries", () => {
@@ -30,25 +30,15 @@ describe("listingSitemapEntries", () => {
   });
 });
 
-describe("listingSitemapUrls", () => {
-  const base = "https://example.com";
-  const urls = (n: number) =>
-    Array.from({ length: n }, (_, id) => `${base}/homes/sitemap/${id}.xml`);
-
-  it("lists no chunk for no listings", () => {
-    expect(listingSitemapUrls(base, 0)).toEqual([]);
-  });
-
-  it("lists just the chunks that hold listings", () => {
+describe("listing sitemap chunks", () => {
+  it("are a fixed set of files of 10,000 URLs", () => {
     expect(LISTING_SITEMAP_CHUNK_SIZE).toBe(10_000);
-    expect(listingSitemapUrls(base, 1)).toEqual(urls(1));
-    expect(listingSitemapUrls(base, 10_000)).toEqual(urls(1));
-    expect(listingSitemapUrls(base, 10_001)).toEqual(urls(2));
+    expect(listingSitemapIds()).toEqual(Array.from({ length: 12 }, (_, id) => ({ id })));
   });
 
-  it("never lists more than the fixed chunks", () => {
-    const capacity = LISTING_SITEMAP_CHUNKS * LISTING_SITEMAP_CHUNK_SIZE;
-    expect(listingSitemapUrls(base, capacity)).toEqual(urls(LISTING_SITEMAP_CHUNKS));
-    expect(listingSitemapUrls(base, capacity + 1)).toEqual(urls(LISTING_SITEMAP_CHUNKS));
+  it("live at /homes/sitemap/<id>.xml", () => {
+    expect(listingSitemapUrl("https://example.com", 3)).toBe(
+      "https://example.com/homes/sitemap/3.xml",
+    );
   });
 });

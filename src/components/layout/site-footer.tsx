@@ -13,7 +13,7 @@ type FooterLink = { label: string; href: string; emphasis?: boolean };
 
 const contactLink = "inline-flex min-h-10 items-center hover:text-ink sm:min-h-0";
 
-/** Towns in the footer's Places column: the busiest cities, like the home page chips. */
+/** Towns in the footer's Places column: the busiest cities (`getTopCities`). */
 const FOOTER_CITIES = 6;
 
 const columns = (cities: string[]): { title: string; links: FooterLink[] }[] => [
@@ -86,8 +86,7 @@ export async function SiteFooter({ disclaimer }: { disclaimer?: string | null })
             <Logo className="min-h-10 w-fit sm:min-h-0" />
             <p className="mt-4 text-sm leading-relaxed text-muted">
               Homes, land, farms and lake property across {site.coverage.name}, with agents serving{" "}
-              {site.market.region} from our office in {site.address.city}. No ads, and we never sell
-              your information.
+              {site.market.region}. No ads, and we never sell your information.
             </p>
             {/* Each line is 40px tall on phones (tap targets, even rhythm); plain text lines from sm up. */}
             <div className="mt-3.5 text-sm text-ink-soft sm:mt-6">

@@ -21,6 +21,11 @@ export const STALE_RUN_ERROR =
 export type PostgresSyncStore = SyncStore & {
   /** Whether this store wrote or took down any listing, even in a run that then failed. */
   changedListings(): boolean;
+  /**
+   * Ids of the listings it added, repriced, changed the status of, or took down, for
+   * IndexNow (src/lib/seo/indexnow-listings.ts). Only committed writes.
+   */
+  eventfulListings(): string[];
 };
 
 /** The Postgres side of a sync, for one data source. */
@@ -33,10 +38,12 @@ export function createSyncStore(source: SourceRow): PostgresSyncStore {
   };
   let agentIdsByMlsId: Map<string, string> | null = null;
   let changed = false;
+  const eventful = new Set<string>();
 
   return {
     slug: source.slug,
     changedListings: () => changed,
+    eventfulListings: () => [...eventful],
 
     async beginRun(mode, staleBefore) {
       return db.transaction(async (tx) => {
@@ -247,6 +254,8 @@ export function createSyncStore(source: SourceRow): PostgresSyncStore {
       const agentMap = agentIdsByMlsId;
       // Logged once the page is committed: a rolled-back page skipped nothing.
       const logs: string[] = [];
+      // Likewise: what a rolled-back page wrote didn't change.
+      const changedIds: string[] = [];
       const outcome = await db.transaction(async (tx) => {
         const now = new Date();
         const rows = page.flatMap((item) => (item.ok ? [item.listing] : []));
@@ -323,6 +332,7 @@ export function createSyncStore(source: SourceRow): PostgresSyncStore {
               ),
             );
         }
+        changedIds.push(...results.filter((r) => r.eventful).map((r) => r.id));
         const written = new Set(results.filter((r) => r.written).map((r) => r.id));
         const untouched = new Set(results.filter((r) => !r.written).map((r) => r.id));
 
@@ -344,6 +354,7 @@ export function createSyncStore(source: SourceRow): PostgresSyncStore {
             )
             .returning({ id: listings.id });
           removed = rows.length;
+          changedIds.push(...rows.map((r) => r.id));
         }
 
         await tx
@@ -362,6 +373,7 @@ export function createSyncStore(source: SourceRow): PostgresSyncStore {
         };
       });
       for (const line of logs) console.error(line);
+      for (const id of changedIds) eventful.add(id);
       return outcome;
     },
 
@@ -382,12 +394,14 @@ export function createSyncStore(source: SourceRow): PostgresSyncStore {
 
     async purge(feedKeys, scope) {
       const now = new Date();
-      const result = await db
+      const removed = await db
         .update(listings)
         .set({ removedAt: now, updatedAt: now })
-        .where(purgeWhere(source.id, feedKeys, scope));
-      if (result.rowCount) changed = true;
-      return result.rowCount ?? 0;
+        .where(purgeWhere(source.id, feedKeys, scope))
+        .returning({ id: listings.id });
+      if (removed.length) changed = true;
+      for (const { id } of removed) eventful.add(id);
+      return removed.length;
     },
 
     async pruneRemoved(before) {

@@ -28,12 +28,13 @@ vi.mock("@/components/ui/section", () => ({ Container: Stub, SectionHeading: Stu
 vi.mock("@/lib/agents/queries", () => ({ getAgents: async () => [] }));
 vi.mock("@/lib/auth/session", () => ({ getSession: async () => null }));
 vi.mock("@/lib/listings/cached", () => ({
+  getCachedCorridorSummaries: async () => [],
   getCachedFeaturedListings: async () => [],
   getCachedMarketStats: async () => ({}),
-  getCachedPopularAreas: async () => [],
+  getCachedNewestListings: async () => [],
 }));
 vi.mock("@/lib/listings/places-index", () => ({ NO_HOMES_FOR_SALE: "" }));
-vi.mock("@/lib/listings/queries", () => ({ FEATURED_MIN: 4, getNewestListings: async () => [] }));
+vi.mock("@/lib/listings/queries", () => ({ FEATURED_MIN: 4 }));
 
 const HOME_PAGE = fileURLToPath(new URL("../app/(site)/page.tsx", import.meta.url));
 
@@ -44,48 +45,51 @@ describe("BR-B1 brand copy", () => {
   });
 
   it("matches the approved strings", () => {
-    expect(HOME_TITLE).toBe("Adams Realty, Inc. | Royston, GA Real Estate Brokerage");
-    expect(HOME_DESCRIPTION).toBe(
-      "Adams Realty, Inc. is a Royston, GA real estate brokerage with homes, land, farms and lake property around Gainesville and Lake Lanier, from Georgia MLS.",
+    expect(HOME_TITLE).toBe(
+      "Adams Realty, Inc. | Gainesville & Lake Lanier, GA Real Estate Brokerage",
     );
-    expect(HOME_EYEBROW).toBe("Adams Realty, Inc. · Royston, GA");
-    expect(CONTACT_TITLE).toBe("Contact Adams Realty, Inc. | 69 Mill Street, Royston, GA");
+    expect(HOME_DESCRIPTION).toBe(
+      "Adams Realty, Inc. is a Northeast Georgia real estate brokerage with homes, land, farms and lake property around Gainesville and Lake Lanier, from Georgia MLS.",
+    );
+    expect(HOME_EYEBROW).toBe("Adams Realty, Inc. · Northeast Georgia");
+    expect(CONTACT_TITLE).toBe("Contact Adams Realty, Inc. | Northeast Georgia Real Estate");
     expect(CONTACT_DESCRIPTION).toBe(
-      "Call Adams Realty, Inc. at (706) 246-0053 or send a message. Our office is at 69 Mill Street, Royston, GA 30662, with agents across Northeast Georgia.",
+      "Call Adams Realty, Inc. at (706) 246-0053 or send a message. We help people buy and sell homes and land around Gainesville and Lake Lanier.",
     );
   });
 
-  it("has the approved lengths", () => {
-    expect(HOME_TITLE).toHaveLength(54);
-    expect(HOME_DESCRIPTION).toHaveLength(153);
-    expect(HOME_EYEBROW).toHaveLength(32);
-    expect(CONTACT_TITLE).toHaveLength(56);
-    expect(CONTACT_DESCRIPTION).toHaveLength(150);
+  it("never names the office's town, which only the footer does", () => {
+    for (const copy of [
+      HOME_TITLE,
+      HOME_DESCRIPTION,
+      HOME_EYEBROW,
+      CONTACT_TITLE,
+      CONTACT_DESCRIPTION,
+    ]) {
+      expect(copy).not.toMatch(/royston|franklin/i);
+    }
+  });
+
+  it("keeps the descriptions within a search snippet", () => {
+    expect(HOME_DESCRIPTION.length).toBeLessThanOrEqual(160);
+    expect(CONTACT_DESCRIPTION.length).toBeLessThanOrEqual(160);
   });
 
   it("builds the eyebrow from its two halves", () => {
-    expect(HOME_EYEBROW_PARTS).toEqual(["Adams Realty, Inc.", "Royston, GA"]);
+    expect(HOME_EYEBROW_PARTS).toEqual(["Adams Realty, Inc.", "Northeast Georgia"]);
     expect(HOME_EYEBROW).toBe(HOME_EYEBROW_PARTS.join(" · "));
   });
 
   it("is the home page's title and description", async () => {
     const { metadata } = await import("@/app/(site)/page");
-    expect(metadata.title).toEqual({
-      absolute: "Adams Realty, Inc. | Royston, GA Real Estate Brokerage",
-    });
-    expect(metadata.description).toBe(
-      "Adams Realty, Inc. is a Royston, GA real estate brokerage with homes, land, farms and lake property around Gainesville and Lake Lanier, from Georgia MLS.",
-    );
+    expect(metadata.title).toEqual({ absolute: HOME_TITLE });
+    expect(metadata.description).toBe(HOME_DESCRIPTION);
   });
 
   it("is the contact page's title and description", async () => {
     const { metadata } = await import("@/app/(site)/contact/page");
-    expect(metadata.title).toEqual({
-      absolute: "Contact Adams Realty, Inc. | 69 Mill Street, Royston, GA",
-    });
-    expect(metadata.description).toBe(
-      "Call Adams Realty, Inc. at (706) 246-0053 or send a message. Our office is at 69 Mill Street, Royston, GA 30662, with agents across Northeast Georgia.",
-    );
+    expect(metadata.title).toEqual({ absolute: CONTACT_TITLE });
+    expect(metadata.description).toBe(CONTACT_DESCRIPTION);
   });
 
   it("is the home page hero's eyebrow", () => {
@@ -94,8 +98,8 @@ describe("BR-B1 brand copy", () => {
     expect(source).toContain("data-line1={HOME_EYEBROW_PARTS[0]}");
     expect(source).toContain("data-line2={HOME_EYEBROW_PARTS[1]}");
     expect(source).toContain('aria-hidden="true"');
-    expect(source).toContain("@max-[29.75em]:sr-only");
-    expect(source).toContain("@min-[29.75em]:hidden");
+    expect(source).toContain("@max-[34em]:sr-only");
+    expect(source).toContain("@min-[34em]:hidden");
     expect(source).not.toContain("Straight from {site.mls.name}");
     expect(source).not.toContain('{" · "}');
   });

@@ -9,25 +9,26 @@ import { Avatar } from "@/components/ui/avatar";
 import { LinkButton } from "@/components/ui/button";
 import { Photo } from "@/components/ui/photo";
 import { Container, SectionHeading } from "@/components/ui/section";
-import { HOME_TOWN_GUIDE_SLUGS, areaHref, areas as areaList, townGuide } from "@/config/areas";
+import { areaHref } from "@/config/areas";
 import {
   HOME_DESCRIPTION,
   HOME_EYEBROW,
   HOME_EYEBROW_PARTS,
   HOME_TITLE,
 } from "@/config/brand-copy";
+import { corridorAreas } from "@/config/corridor";
 import { site } from "@/config/site";
 import { getAgents } from "@/lib/agents/queries";
 import { formatNumber, formatPriceShort } from "@/lib/format";
 import {
+  getCachedCorridorSummaries,
   getCachedFeaturedListings,
   getCachedMarketStats,
-  getCachedPopularAreas,
+  getCachedNewestListings,
 } from "@/lib/listings/cached";
 import { NO_HOMES_FOR_SALE } from "@/lib/listings/places-index";
-import { FEATURED_MIN, getNewestListings } from "@/lib/listings/queries";
+import { FEATURED_MIN } from "@/lib/listings/queries";
 import { pageOpenGraph } from "@/lib/og";
-import { searchHref } from "@/lib/search/params";
 import heroDusk from "@/../public/images/hero-dusk.jpg";
 
 // Brand title and description (BR-B1); `absolute` skips the root layout's title template.
@@ -38,28 +39,19 @@ export const metadata: Metadata = {
   openGraph: pageOpenGraph("/"),
 };
 
-/** Town chips under the hero search: fixed area guides, skipping any slug missing from the config. */
-const POPULAR_AREAS = HOME_TOWN_GUIDE_SLUGS.flatMap((slug) =>
-  areaList.filter((a) => a.slug === slug),
-);
-
 const SELL_IMAGE =
   "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1600&q=80";
 
-/** A town's area guide when it has one, otherwise a search for its homes. */
-function townHref(city: string): string {
-  const guide = townGuide(city);
-  return guide ? areaHref(guide) : searchHref({ q: city });
-}
-
 export default async function HomePage() {
-  const [featured, newest, areas, stats, agents] = await Promise.all([
+  const [featured, newest, summaries, stats, agents] = await Promise.all([
     getCachedFeaturedListings(8),
-    getNewestListings(4),
-    getCachedPopularAreas(9),
+    getCachedNewestListings(4),
+    getCachedCorridorSummaries(),
     getCachedMarketStats(),
     getAgents(),
   ]);
+  // No "0 homes" tile.
+  const places = summaries.filter((s) => s.stats.forSale > 0);
 
   return (
     <>
@@ -97,9 +89,9 @@ export default async function HomePage() {
         <Container className="pt-36 pb-10 sm:pb-14">
           {/* One text node, so the line shapes as before; too narrow for one line, it turns sr-only and an
               aria-hidden span draws the two halves on two lines from generated content. */}
-          <p className="mb-5 flex items-center gap-2 text-xs font-semibold tracking-[0.22em] text-white/75 uppercase @container">
+          <p className="@container mb-5 flex items-center gap-2 text-xs font-semibold tracking-[0.22em] text-white/75 uppercase">
             <span className="h-px w-8 bg-brass-400" />
-            <span data-home-eyebrow className="@max-[29.75em]:sr-only @min-[29.75em]:whitespace-nowrap">
+            <span data-home-eyebrow className="@max-[34em]:sr-only @min-[34em]:whitespace-nowrap">
               {HOME_EYEBROW}
             </span>
             <span
@@ -107,7 +99,7 @@ export default async function HomePage() {
               data-home-eyebrow-stacked
               data-line1={HOME_EYEBROW_PARTS[0]}
               data-line2={HOME_EYEBROW_PARTS[1]}
-              className="before:block before:content-[attr(data-line1)] after:block after:content-[attr(data-line2)] @min-[29.75em]:hidden"
+              className="before:block before:content-[attr(data-line1)] after:block after:content-[attr(data-line2)] @min-[34em]:hidden"
             />
           </p>
           <h1 className="max-w-3xl font-display-tight text-5xl leading-[1.02] font-normal text-white sm:text-7xl">
@@ -129,7 +121,7 @@ export default async function HomePage() {
             className="-mx-4 mt-5 scrollbar-none flex items-center gap-2 overflow-x-auto px-4 text-sm sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
           >
             <span className="shrink-0 text-white/60">Popular:</span>
-            {POPULAR_AREAS.map((area) => (
+            {corridorAreas.map((area) => (
               <Link
                 key={area.slug}
                 href={areaHref(area)}
@@ -185,7 +177,7 @@ export default async function HomePage() {
         </Container>
       </section>
 
-      {/* Featured: only the firm's listings and homes in its area, and only with enough of them. */}
+      {/* Featured: only homes in the corridor, and only with enough of them. */}
       {featured.length >= FEATURED_MIN && (
         <section className="py-20 sm:py-24" data-featured>
           <Container>
@@ -259,33 +251,33 @@ export default async function HomePage() {
         </Container>
       </section>
 
-      {/* Towns */}
+      {/* Places: the corridor's guides (src/config/corridor.ts), as the chips above. */}
       <section className="py-20 sm:py-24">
         <Container>
           <SectionHeading
             eyebrow="Explore"
-            title={`Towns and cities across ${site.coverage.name}`}
-            description="From city neighborhoods and small-town main streets to the mountains, the lakes and the coast."
+            title={`Around ${site.market.focus.city} and ${site.market.focus.lake}`}
+            description={`Homes for sale and median prices today, from ${site.mls.name}, with a guide to each place.`}
             action={
               <LinkButton href="/places" variant="secondary">
                 See all towns <ArrowRight />
               </LinkButton>
             }
           />
-          {areas.length === 0 ? (
+          {places.length === 0 ? (
             <p className="rounded-3xl border border-dashed border-line-strong px-6 py-16 text-center text-muted">
               {NO_HOMES_FOR_SALE}
             </p>
           ) : (
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-              {areas.map((a, i) => (
+              {places.map(({ area, stats: s }, i) => (
                 <Link
-                  key={a.city}
-                  href={townHref(a.city)}
+                  key={area.slug}
+                  href={areaHref(area)}
                   className={`group relative isolate overflow-hidden rounded-[var(--radius-card)] bg-brand-800 ${i === 0 ? "col-span-2 row-span-2 aspect-square sm:aspect-auto" : "aspect-[4/5] sm:aspect-[4/3]"}`}
                 >
                   <Photo
-                    src={a.photo}
+                    src={s.photo}
                     alt=""
                     sizes={
                       i === 0 ? "(min-width: 1024px) 50vw, 100vw" : "(min-width: 1024px) 25vw, 50vw"
@@ -298,10 +290,11 @@ export default async function HomePage() {
                     <p
                       className={`font-display-tight font-medium ${i === 0 ? "text-3xl" : "text-xl"}`}
                     >
-                      {a.city}
+                      {area.name}
                     </p>
                     <p className="mt-1 text-sm text-white/75">
-                      {a.count} homes · median {formatPriceShort(a.medianPrice)}
+                      {formatNumber(s.forSale)} {s.forSale === 1 ? "home" : "homes"}
+                      {s.medianListPrice && ` · median ${formatPriceShort(s.medianListPrice)}`}
                     </p>
                   </div>
                 </Link>

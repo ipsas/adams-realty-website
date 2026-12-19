@@ -104,11 +104,16 @@ export const makeSchema = (strict: boolean, e: Record<string, string | undefined
      */
     DEMO_DATA_MODE: optional,
     /**
-     * Which listing pages search engines may index: `area` (default: the firm's own and those
-     * in its area, also the listing sitemaps) or `none`. Anything else means `none`.
+     * Which listing pages search engines may index: `area` (default: those in the corridor,
+     * src/config/corridor.ts, also the listing sitemaps) or `none`. Anything else means `none`.
      * Read per request by src/lib/listings/indexing.ts.
      */
     LISTINGS_INDEXING: optional,
+    /**
+     * IndexNow key (src/lib/seo/indexnow.ts). Unset, the one whose file is in public/; another
+     * needs its own public/<key>.txt holding the key.
+     */
+    INDEXNOW_KEY: optional,
     /**
      * Preview gate (src/lib/preview-gate.ts): while set, only visitors who have entered this
      * shared password on /preview see the site; everyone else gets the coming-soon page.

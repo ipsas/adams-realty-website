@@ -72,7 +72,12 @@ export default async function ContactPage() {
               or land? Call, email or send a message — it comes straight to our office, and
               we&apos;ll connect you with the right agent.
             </p>
-            <ContactMethods tone="dark" className="mt-10 max-w-2xl" />
+            {/* The office address is in the footer, the only place indexed pages name its town. */}
+            <ContactMethods
+              tone="dark"
+              only={["phone", "email", "hours"]}
+              className="mt-10 max-w-2xl"
+            />
           </div>
 
           <div

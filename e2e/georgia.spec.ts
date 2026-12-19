@@ -1,13 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
-import { areas } from "../src/config/areas";
+import { corridorAreas, UNPROMOTED_TOWNS } from "../src/config/corridor";
 import { site } from "../src/config/site";
+import { isCorridorListing, type CorridorListing } from "../src/lib/areas/corridor";
 import { waitLikeAPerson } from "./helpers";
 import { withDb } from "./mobile/helpers";
 
 /*
  * GA-A (docs/plans/dark-mode-and-georgia.md): listings cover all of Georgia, the firm's own
- * statements stay Northeast Georgia. Nothing here hard-codes a town list: the town chips,
- * footer and places index come from the listings, so the tests read them from the pages.
+ * statements stay Northeast Georgia. The home page's town chips are the corridor
+ * (src/config/corridor.ts); the footer's towns and the places index come from the listings,
+ * so the tests read them from the pages.
  */
 
 async function resultCount(page: Page): Promise<number> {
@@ -41,10 +43,15 @@ test.describe("listing coverage copy says Georgia", () => {
     page,
   }) => {
     await page.goto("/");
-    await expect(page.getByText("Adams Realty, Inc. · Royston, GA", { exact: true })).toBeVisible();
+    await expect(
+      page.getByText("Adams Realty, Inc. · Northeast Georgia", { exact: true }),
+    ).toBeVisible();
     await expect(page.locator("main")).toContainText(
       "Homes, land, farms and lake property around Gainesville, updated directly from Georgia MLS.",
     );
+    // The office's town is the footer's to say.
+    await expect(page.locator("main")).not.toContainText(/Royston|Franklin/);
+    await expect(page).toHaveTitle(/Gainesville & Lake Lanier/);
     const text = (await page.locator("body").innerText()).toLowerCase();
     expect(text).not.toMatch(/monthly cost/);
     const meta = await page.locator('meta[name="description"]').getAttribute("content");
@@ -52,11 +59,11 @@ test.describe("listing coverage copy says Georgia", () => {
   });
 
   test("the home page eyebrow breaks cleanly on a narrow phone", async ({ page }) => {
-    for (const width of [320, 360, 375, 390, 414, 1280]) {
+    for (const width of [320, 360, 375, 390, 430, 480, 1280]) {
       await page.setViewportSize({ width, height: 800 });
       await page.goto("/");
       const p = page.locator("p:has([data-home-eyebrow])");
-      expect(await p.textContent()).toBe("Adams Realty, Inc. · Royston, GA");
+      expect(await p.textContent()).toBe("Adams Realty, Inc. · Northeast Georgia");
       await expect(p.locator("[data-home-eyebrow-stacked]")).toHaveAttribute("aria-hidden", "true");
       const m = await p.evaluate((el) => {
         const text = el.querySelector<HTMLElement>("[data-home-eyebrow]")!;
@@ -70,10 +77,10 @@ test.describe("listing coverage copy says Georgia", () => {
           lineHeight: parseFloat(getComputedStyle(el).lineHeight),
         };
       });
-      if (width <= 375) {
+      if (width <= 430) {
         expect(m.stacked, `${width}px`).toBe(true);
         expect(m.before).toBe('"Adams Realty, Inc."');
-        expect(m.after).toBe('"Royston, GA"');
+        expect(m.after).toBe('"Northeast Georgia"');
         expect(m.stackedHeight, `${width}px`).toBe(2 * m.lineHeight);
         expect(m.textHeight, `${width}px`).toBeLessThanOrEqual(1);
       } else {
@@ -96,7 +103,7 @@ test.describe("listing coverage copy says Georgia", () => {
     await expect(main.getByText("Our team in Northeast Georgia", { exact: true })).toBeVisible();
     const footer = page.locator("footer");
     await expect(footer).toContainText(
-      "Homes, land, farms and lake property across Georgia, with agents serving Northeast Georgia from our office in Royston.",
+      "Homes, land, farms and lake property across Georgia, with agents serving Northeast Georgia.",
     );
   });
 
@@ -112,22 +119,26 @@ test.describe("listing coverage copy says Georgia", () => {
 });
 
 test.describe("towns come from the listings", () => {
-  test("the home page shows more than 5 town chips, each finding homes", async ({ page }) => {
+  test("the home page's chips are the corridor's guides", async ({ page }) => {
     await page.goto("/");
     const chips = page.locator("[data-top-cities] a:not([href='/places'])");
+    expect(await chips.allTextContents()).toEqual(corridorAreas.map((a) => a.name));
     const hrefs = await chips.evaluateAll((els) => els.map((e) => e.getAttribute("href")!));
-    expect(hrefs.length).toBeGreaterThan(5);
-    expect(hrefs.length).toBeLessThanOrEqual(12);
-    // Statewide: the busiest places aren't only the firm's towns.
-    expect(hrefs).toContain("/homes?q=Atlanta");
-    for (const href of hrefs) {
-      await page.goto(href);
-      if (href.startsWith("/areas/")) await expect(page.locator("h1"), href).toBeVisible();
-      else expect(await resultCount(page), href).toBeGreaterThanOrEqual(1);
+    expect(hrefs).toEqual(corridorAreas.map((a) => `/areas/${a.slug}`));
+    // So are the photo tiles, less any with nothing for sale.
+    const tiles = await page
+      .locator("section", { hasText: "Around Gainesville and Lake Lanier" })
+      .locator("a[href^='/areas/']")
+      .evaluateAll((els) => els.map((e) => e.getAttribute("href")!));
+    expect(tiles.length).toBeGreaterThan(3);
+    expect(hrefs).toEqual(expect.arrayContaining(tiles));
+    for (const { slug, name } of corridorAreas) {
+      await page.goto(`/areas/${slug}`);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
     }
   });
 
-  test("the town chips are the busiest towns, most homes for sale first", async ({ page }) => {
+  test("the footer lists the busiest towns, most homes for sale first", async ({ page }) => {
     // Every town's homes for sale (what /homes shows by default, commercial left out),
     // counted in the database.
     const busiest = await withDb((db) =>
@@ -138,32 +149,13 @@ test.describe("towns come from the listings", () => {
               and status in ('active', 'coming_soon') and property_type <> 'commercial'
             group by city order by n desc, city`,
         )
-        .then((r) => r.rows),
+        .then((r) => r.rows.filter((b) => !UNPROMOTED_TOWNS.includes(b.city.toLowerCase()))),
     );
     await page.goto("/");
-    const chips = await page.locator("[data-top-cities] a:not([href='/places'])").allTextContents();
-    expect(chips.length).toBeGreaterThan(5);
-    const counts = chips.map((city) => busiest.find((b) => b.city === city)?.n ?? 0);
-    // Busiest first: counts never go up along the chips...
-    for (let i = 1; i < counts.length; i++) {
-      expect(counts[i], `${chips[i]} after ${chips[i - 1]}`).toBeLessThanOrEqual(counts[i - 1]);
-    }
-    // ...and no town left out has more homes than the last chip.
-    const outside = busiest.filter((b) => !chips.includes(b.city));
-    expect(Math.max(0, ...outside.map((b) => b.n))).toBeLessThanOrEqual(counts.at(-1)!);
-    // The seed makes the ranking matter: A–Z would put a smaller town first.
-    expect(chips[0]).toBe(busiest[0].city);
-    expect(chips).not.toEqual([...chips].sort((a, b) => a.localeCompare(b)));
-  });
-
-  test("the footer lists the busiest towns, the same as the home page chips", async ({ page }) => {
-    await page.goto("/");
-    const chips = await page.locator("[data-top-cities] a:not([href='/places'])").allTextContents();
     const places = page.locator("footer [data-footer-column='Places']");
     await expect(places.getByRole("heading")).toHaveText("Places");
-    const footerTowns = await places.locator("a[href^='/homes?q=']").allTextContents();
-    expect(footerTowns).toEqual(chips.slice(0, footerTowns.length));
-    expect(footerTowns.length).toBe(6);
+    const towns = await places.locator("a[href^='/homes?q=']").allTextContents();
+    expect(towns).toEqual(busiest.slice(0, 6).map((b) => b.city));
     await expect(places.getByRole("link", { name: /All towns/ })).toHaveAttribute(
       "href",
       "/places",
@@ -216,7 +208,7 @@ test.describe("towns come from the listings", () => {
   });
 });
 
-test("'Handpicked by our agents' shows only Adams listings and homes in the firm's area", async ({
+test("'Handpicked by our agents' shows only corridor homes, the firm's own included", async ({
   page,
 }) => {
   await page.goto("/");
@@ -229,17 +221,15 @@ test("'Handpicked by our agents' shows only Adams listings and homes in the firm
 
   const rows = await withDb((db) =>
     db
-      .query<{ slug: string; company: boolean; county: string | null }>(
-        "select slug, is_company_listing as company, county from listings where slug = any($1)",
+      .query<CorridorListing & { slug: string }>(
+        `select slug, state, county, city, neighborhood, water_body as "waterBodyName"
+           from listings where slug = any($1)`,
         [slugs],
       )
       .then((r) => r.rows),
   );
   expect(rows.length).toBe(slugs.length);
-  const firmCounties = new Set([...site.market.counties, ...areas.flatMap((a) => a.counties)]);
-  for (const r of rows) {
-    expect(r.company || (r.county !== null && firmCounties.has(r.county)), r.slug).toBe(true);
-  }
+  for (const r of rows) expect(isCorridorListing(r), r.slug).toBe(true);
   // …and each is a home our agents can show: its page offers a tour.
   for (const slug of slugs) {
     await page.goto(`/homes/${slug}`);
@@ -259,9 +249,7 @@ test.describe("homes outside the firm's area take questions, not tours", () => {
     await firstListing(page, "Savannah");
     const contact = page.locator("#contact");
     await expect(contact.getByRole("heading", { name: "Ask a question" })).toBeVisible();
-    await expect(contact).toContainText(
-      "Adams Realty is based in Royston and works mainly in Northeast Georgia.",
-    );
+    await expect(contact).toContainText("Adams Realty works mainly in Northeast Georgia.");
     await expect(page.getByRole("tab", { name: "Request a tour" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Toggle tour type" })).toHaveCount(0);
     await expect(page.getByText(/In person|See it with a local expert/)).toHaveCount(0);

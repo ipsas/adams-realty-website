@@ -40,51 +40,52 @@ describe("listingIndexingMode", () => {
 describe("listingRobots", () => {
   const listing = (over: Partial<IndexableListing> = {}): IndexableListing => ({
     state: "GA",
-    city: "Royston",
-    county: "Franklin",
+    city: "Gainesville",
+    county: "Hall",
     neighborhood: null,
     waterBodyName: null,
     status: "active",
-    isCompanyListing: false,
     removedAt: null,
     ...over,
   });
   const noindex = { index: false, follow: true };
-  const outOfArea = { city: "Savannah", county: "Chatham" };
 
-  it("indexes a live listing in the firm's area, the firm's or not", () => {
+  it("indexes a live listing in the corridor", () => {
     expect(listingRobots(listing(), "area")).toBeUndefined();
-    expect(listingRobots(listing({ isCompanyListing: true }), "area")).toBeUndefined();
+    // By the county alone, the lake alone, and Hoschton as Braselton.
+    expect(listingRobots(listing({ city: "Lula" }), "area")).toBeUndefined();
+    expect(
+      listingRobots(
+        listing({ city: "Cumming", county: "Forsyth", waterBodyName: "Lanier" }),
+        "area",
+      ),
+    ).toBeUndefined();
+    expect(listingRobots(listing({ city: "Hoschton", county: "Jackson" }), "area")).toBeUndefined();
   });
 
-  it("indexes the firm's own listing outside its area", () => {
-    expect(listingRobots(listing({ ...outOfArea, isCompanyListing: true }), "area")).toBeUndefined();
-  });
-
-  it("noindexes someone else's listing outside the firm's area, but follows its links", () => {
-    expect(listingRobots(listing(outOfArea), "area")).toEqual(noindex);
+  it("noindexes every other listing, the firm's own included, but follows its links", () => {
+    for (const [city, county] of [
+      ["Royston", "Franklin"],
+      ["Lavonia", "Franklin"],
+      ["Hartwell", "Hart"],
+      ["Jefferson", "Jackson"],
+      ["Savannah", "Chatham"],
+    ]) {
+      const l = { ...listing({ city, county }), isCompanyListing: true };
+      expect(listingRobots(l, "area"), city).toEqual(noindex);
+    }
     // No county: it can't be placed, so it's outside.
     expect(listingRobots(listing({ county: null }), "area")).toEqual(noindex);
-    // A same-name county in another state: Jackson County, NC is not the firm's.
-    expect(
-      listingRobots(listing({ city: "Sylva", county: "Jackson", state: "NC" }), "area"),
-    ).toEqual(noindex);
+    // A same-name county in another state.
+    expect(listingRobots(listing({ state: "FL" }), "area")).toEqual(noindex);
   });
 
-  it("noindexes sold listings, even the firm's own in its area", () => {
+  it("noindexes sold and removed listings in the corridor", () => {
     expect(listingRobots(listing({ status: "closed" }), "area")).toEqual(noindex);
-    expect(listingRobots(listing({ status: "closed", isCompanyListing: true }), "area")).toEqual(
-      noindex,
-    );
-  });
-
-  it("noindexes removed listings", () => {
-    const removed = listing({ removedAt: new Date(), isCompanyListing: true });
-    expect(listingRobots(removed, "area")).toMatchObject({ index: false });
+    expect(listingRobots(listing({ removedAt: new Date() }), "area")).toEqual(noindex);
   });
 
   it('noindexes every listing in "none" mode', () => {
     expect(listingRobots(listing(), "none")).toEqual(noindex);
-    expect(listingRobots(listing({ isCompanyListing: true }), "none")).toEqual(noindex);
   });
 });

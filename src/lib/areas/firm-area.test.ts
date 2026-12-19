@@ -1,7 +1,6 @@
-import { PgDialect } from "drizzle-orm/pg-core";
 import { describe, expect, it } from "vitest";
 import { site } from "@/config/site";
-import { firmAreaCondition, isFirmArea, offersTours } from "./firm-area";
+import { isFirmArea, offersTours } from "./firm-area";
 
 const at = (city: string, county: string | null, over: Record<string, string | null> = {}) => ({
   state: "GA",
@@ -87,26 +86,5 @@ describe("offersTours", () => {
     expect(
       offersTours({ ...at("Sylva", "Jackson", { state: "NC" }), isCompanyListing: false }),
     ).toBe(false);
-  });
-});
-
-describe("firmAreaCondition", () => {
-  const { sql, params } = new PgDialect().sqlToQuery(firmAreaCondition());
-
-  it("requires a county and checks the firm's counties", () => {
-    expect(sql).toMatch(/^\("listings"\."county" is not null and/);
-    for (const c of site.market.counties) expect(params).toContain(c.toLowerCase());
-  });
-
-  it("requires Georgia, in any spelling", () => {
-    expect(sql).toContain('upper(btrim("listings"."state")) in (');
-    expect(params).toContain("GA");
-    expect(params).toContain("GEORGIA");
-  });
-
-  it("also admits each area guide, county-scoped", () => {
-    expect(params).toContain("lake lanier");
-    expect(params).toContain("forsyth");
-    expect(sql).toContain('"listings"."water_body"');
   });
 });

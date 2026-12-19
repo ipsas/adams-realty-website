@@ -1,14 +1,17 @@
 import { site } from "@/config/site";
 import type { Area } from "@/config/areas";
 
-/** schema.org Place (with geo, address and county) plus breadcrumbs for a guide page. */
+/**
+ * schema.org Place (with geo, address and county) plus breadcrumbs for a guide page. A county
+ * guide is an AdministrativeArea in the state, with no town of its own.
+ */
 export function AreaJsonLd({ area, baseUrl }: { area: Area; baseUrl: string }) {
   const url = `${baseUrl}/areas/${area.slug}`;
   const json = {
     "@context": "https://schema.org",
     "@graph": [
       {
-        "@type": "Place",
+        "@type": area.wholeCounty ? "AdministrativeArea" : "Place",
         "@id": `${url}#place`,
         name: area.name,
         description: area.description,
@@ -20,14 +23,16 @@ export function AreaJsonLd({ area, baseUrl }: { area: Area; baseUrl: string }) {
         },
         address: {
           "@type": "PostalAddress",
-          addressLocality: area.city,
+          ...(area.wholeCounty ? {} : { addressLocality: area.city }),
           addressRegion: site.market.state,
           addressCountry: "US",
         },
-        containedInPlace: area.counties.map((c) => ({
-          "@type": "AdministrativeArea",
-          name: `${c} County, ${site.market.stateName}`,
-        })),
+        containedInPlace: area.wholeCounty
+          ? { "@type": "State", name: site.market.stateName }
+          : area.counties.map((c) => ({
+              "@type": "AdministrativeArea",
+              name: `${c} County, ${site.market.stateName}`,
+            })),
       },
       {
         "@type": "BreadcrumbList",

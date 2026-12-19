@@ -132,7 +132,7 @@ Adding a non-RESO feed means implementing `ListingProvider` (`src/lib/mls/types.
   - **Location:** ZIP match, or full-text search on `location_vector` (address, city, ZIP, neighborhood, lake from RESO WaterBodyName, MLS number; never the description), plus prefix and trigram matching for half-typed names and addresses. A guide name or alias ("Lake Hartwell", "Lanier"), or a section town's city (`cities`), also matches the way its guide does (`areaCondition`, inside the guide's counties). Each branch, the guide-name one included, has an index per scope (live listings, sold homes), so the matches of other statuses are never read. Nothing indexes the status alone: Postgres would AND a 50k–160k-row status bitmap into every location search (4 ms of a 6 ms page), and `src/lib/search/indexes.test.ts` fails if such an index comes back. `search_vector` (descriptions included) stays for keyword search.
   - **Map area:** `longitude BETWEEN … AND latitude BETWEEN …`, backed by a partial (latitude, longitude) btree. No PostGIS needed.
   - **Order:** one partial btree per sort order and mode (for sale, `pending=1`, sold; rent is small enough for one), each matching `buildOrderBy` exactly, so a page reads straight off an index. `src/lib/search/indexes.test.ts` checks the migrations against `buildOrderBy`/`buildConditions`.
-  - **Filters:** ordinary indexed columns. With no property type picked, commercial is left out (`defaultTypesCondition`, `property_type <> 'commercial'`); land and farms stay in (owner decision). The home page's counts, town chips and places index use the same set (`forSaleNow`), and `listings_buy_geo_idx` carries `property_type` so viewport and default counts stay index-only.
+  - **Filters:** ordinary indexed columns. With no property type picked, commercial is left out (`defaultTypesCondition`, `property_type <> 'commercial'`); land and farms stay in (owner decision). The home page's counts, the footer's towns and the places index use the same set (`forSaleNow`), and `listings_buy_geo_idx` carries `property_type` so viewport and default counts stay index-only.
   - **Land sorts (site review #8):** "Acreage (most first)" (`lot_desc`) and "Price per acre" (`price_per_acre_asc`, price over lot size), each with a partial index per mode (`drizzle/0012`).
 - **Map pins** are a separate lightweight query over all matches, capped at 750 (the first 750
   in the search's order). Walking the order index reads 750 ÷ (share of rows matching) rows;
@@ -166,22 +166,37 @@ Listings cover all of Georgia; statements about the firm stay true to Northeast 
 - **`site.market`** (region "Northeast Georgia", the seven counties, their bounds, the time
   zone) is the firm. About, sell, agents, contact, the area guides and every "our agents"
   sentence use it, never `coverage`.
-- **The firm's area** is `isFirmArea` (`src/lib/areas/firm-area.ts`, SQL twin
-  `firmAreaCondition`): the listing's county is one of `site.market.counties`, or the
-  listing belongs to an area guide inside that guide's counties (Lake Lanier homes in
+- **The firm's area** is `isFirmArea` (`src/lib/areas/firm-area.ts`): the listing's county
+  is one of `site.market.counties`, or the listing belongs to an area guide inside that guide's counties (Lake Lanier homes in
   Forsyth, Braselton in Barrow). County-scoped, never by name alone, and false without a
   county. `offersTours` adds the firm's own listings anywhere.
   - Listing pages outside it offer "Ask a question" only (no tour tab, no in-person option,
     the phone CTA says the same) and say Adams Realty works mainly in Northeast Georgia.
     `createInquiry` turns a tour request for such a home into a question (`withoutTour`),
     it goes to the office inbox, and the reply names the office, not a local agent.
-  - The home page's "Handpicked by our agents" takes only the firm's listings and firm-area
-    homes, and is hidden when fewer than 4 qualify (`FEATURED_MIN`).
-- **Towns are data, never a list in code.** The home page's town chips (up to 12, one
-  swipeable row on phones) and the footer's Places column (6) are `getTopCities`, the
-  cities with the most homes for sale; "See all towns" opens `/places`, every city with
-  homes for sale grouped by county (`getPlacesIndex`, shaped by `placesIndexView`), the
-  firm's counties marked. The seed checks that each chip's search finds its homes.
+- **The corridor** (`src/config/corridor.ts`) is the nine places the site is promoted for in
+  search: Gainesville, Flowery Branch, Oakwood, Buford, Sugar Hill, Braselton (with Hoschton),
+  Dacula, Lake Lanier and Hall County. It decides what search engines see, not what people can
+  open: everything else answers 200 with `noindex, follow`.
+  - A listing is in it by the guides' own rules (`src/lib/areas/corridor.ts`,
+    `isCorridorListing` and its SQL twin `corridorCondition`; per place, `corridorPlaces` and
+    `corridorPlaceCondition`), always inside the place's counties, and never without a county.
+    Hall County (`Area.wholeCounty`) takes every listing in the county.
+  - Indexed pages link only to the corridor's guides (`corridorGuide`): the `/areas` hub, the
+    home page's chips and tiles, breadcrumbs and the gone-listing page. Any other town links to
+    its search.
+  - The home page's "Handpicked by our agents" and newest homes are corridor homes only, the
+    firm's own included; "Handpicked" is hidden when fewer than 4 qualify (`FEATURED_MIN`).
+  - Royston and the Franklin County guides' towns (`UNPROMOTED_TOWNS`) are also left out of the
+    footer's towns and, with Franklin County, of the service areas an agent's profile shows
+    (`shownServiceAreas`; the dashboard keeps what the agent typed). On indexed pages
+    the office address is only in the footer and the legal pages, so the firm's JSON-LD has none
+    and can't qualify for Google's local-business result.
+- **Other towns are data, never a list in code.** The footer's Places column (6) is
+  `getTopCities`, the cities with the most homes for sale; "See all towns" opens `/places`,
+  every city with homes for sale grouped by county (`getPlacesIndex`, shaped by
+  `placesIndexView`), the firm's counties marked. The seed checks that each of these towns'
+  search finds its homes.
 - **Map default view:** the search's bounds, else its pins, else `site.coverage.bounds`,
   always as a fit (no fixed center or zoom). On phones the map starts hidden (0×0), so a fit
   asked for then waits until the map is first shown (`pendingFit` in `search-map.tsx`).
@@ -229,7 +244,7 @@ governs every listing that came from the feed. Adams Realty, Inc. is the license
   that is Coming Soon, Withdrawn (On Hold maps here; the status enum has no on-hold value),
   Expired or Canceled (`HIDDEN_STATUSES`, `src/lib/listings/hidden-statuses.ts`). Every public
   query starts from `publicListing()` / `publicConditions()` (`src/lib/listings/visibility.ts`):
-  search and pins, cards, the sitemap, autocomplete (the `places` view), town chips, the
+  search and pins, cards, the sitemap, autocomplete (the `places` view), the footer's towns, the
   places index, home stats, area guides, agent pages and alerts. `getListingBySlug` returns
   null for such a row, and for a feed row that left the feed (`removed_at`), so the page 404s.
   A saved home in that state shows "No longer available" with its address and firm only; it
@@ -484,16 +499,32 @@ contact, agent, listing report, valuation, sign-up, saved searches):
   - `RealEstateAgent` JSON-LD for the firm on `/`, `/about` and `/contact`, and `Person` on
     `/agents/[slug]` (`src/lib/json-ld.ts`; only facts from `site.ts` and the agents table).
     `openingHoursSpecification` is parsed from `site.hours` (`parseOfficeHours`), so the two never drift.
-  - Sitemaps: `sitemap.xml` (pages including `/places`, agents), `areas/sitemap.xml`, and the listings in 12 fixed
-    chunks of up to 10,000 URLs at `/homes/sitemap/<id>.xml` (120k capacity; Georgia MLS has
-    about 53k live). The chunk count is a constant, so `robots.txt` lists every chunk and no
-    build needs a database (`sitemap-build.test.ts` fails if a sitemap or robots imports it).
+  - **What's indexed:** the firm's pages, `/homes`, agents, the corridor's guides and live
+    corridor listings (`src/lib/listings/indexing.ts`; `LISTINGS_INDEXING=none` switches
+    listings off). See "Coverage and the firm's area" → the corridor.
+  - **Sitemaps** (`src/lib/seo/sitemaps.ts`): `/sitemap.xml` is an index of one file per class
+    of page, `/sitemaps/{pages,areas,facets,schools,sell,guides}.xml` (facets, schools and
+    guides are empty until those pages exist), and of the corridor's listings at
+    `/homes/sitemap/<id>.xml`, 12 fixed chunks of up to 10,000 URLs of which only the ones with
+    listings are listed (an empty one is a 404). Each `<lastmod>` is a real copy or feed date,
+    or left out. No build needs a database (`sitemap-build.test.ts` fails if a sitemap or robots
+    imports it); with the database down they answer with what they can, uncached.
+    `/areas/sitemap.xml` is the old address of `/sitemaps/areas.xml`.
+  - **`robots.txt`** names the search and AI crawlers we welcome and gives them the same rules as
+    `*`: everything but the private pages, `/homes?…` and `?sort=`/`?page=` variants. It lists
+    `/sitemap.xml` only.
+  - **IndexNow** (`src/lib/seo/indexnow.ts`) tells Bing about changed URLs, only from the live
+    site (`VERCEL_ENV=production` on `https://adamsrealtyga.com`, with no preview gate or demo
+    data). After each sync, `pingChangedListings` sends the corridor listings that were added,
+    repriced, changed status or left the site. It never throws into the sync. Pages counted from
+    listings can call `pingCountChanges`. `npm run indexnow:bulk` sends the whole sitemap: a dry
+    run unless given `--live`.
   - Canonical URLs for searches.
   - `noindex` on map-bounded and paginated search variants.
   - **Demo-data mode** (`src/lib/demo-mode.ts`): while the site shows the sample listings
     (which agent pages list too), `proxy.ts` sends `X-Robots-Tag: noindex, nofollow` on
     `/homes`, `/areas`, `/places` and `/agents` (and everything under them), `robots.txt`
-    disallows them and lists only `sitemap.xml`, and the sitemaps leave them out. `DEMO_DATA_MODE=on|off`;
+    disallows them, and the sitemaps leave them out. `DEMO_DATA_MODE=on|off`;
     unset, it follows `SEED_DEMO_DATA` (ON wherever the build loads demo data). Switched
     off on launch day (HANDOFF.md, launch checklist).
   - **Preview gate** (`src/lib/preview-gate.ts`, the proxy's first step): while
@@ -517,8 +548,8 @@ contact, agent, listing report, valuation, sign-up, saved searches):
     restore that only together with removing the gate (HANDOFF.md, after launch). The
     password is removed on launch day (README → "The preview password").
 - **Caching:** listing-derived data that only changes with the listings (home page stats,
-  popular towns and featured homes, area guide stats, the top cities behind the home page
-  chips and footer, and the `/places` index) goes through `src/lib/listings/cached.ts`: `unstable_cache` with the `listings`
+  featured homes, area guide stats, the corridor's totals, the footer's
+  top cities, and the `/places` index) goes through `src/lib/listings/cached.ts`: `unstable_cache` with the `listings`
   tag and a 15-minute backstop (the project doesn't use Cache Components). The cron sync
   revalidates the tag; dashboard listing and open-house actions `updateTag` it. Skipped
   outside production, so `npm run db:reset` under a dev server shows the new data at once.

@@ -6,6 +6,8 @@ const h = vi.hoisted(() => ({
   officeDeadlines: [] as (number | undefined)[],
   sources: [] as { id: string; slug: string; config: Record<string, unknown> }[],
   mode: "incremental" as string,
+  pinged: [] as string[][],
+  syncError: null as Error | null,
 }));
 
 vi.mock("drizzle-orm", async (importOriginal) => ({
@@ -31,7 +33,17 @@ vi.mock("./sync-alerts", () => ({
   adminRecipients: async () => [],
   sendSyncAlert: async () => {},
 }));
-vi.mock("./sync-store", () => ({ createSyncStore: () => ({ changedListings: () => false }) }));
+vi.mock("@/lib/seo/indexnow-listings", () => ({
+  pingChangedListings: async (ids: string[]) => {
+    h.pinged.push(ids);
+  },
+}));
+vi.mock("./sync-store", () => ({
+  createSyncStore: (source: { slug: string }) => ({
+    changedListings: () => false,
+    eventfulListings: () => [`listing-${source.slug}`],
+  }),
+}));
 vi.mock("./reso/provider", () => ({
   missingCredentials: () => null,
   ResoWebApiProvider: class {
@@ -57,6 +69,7 @@ vi.mock("./sync-engine", () => ({
     opts: { mode?: string },
   ): Promise<Partial<SyncResult>> => {
     h.events.push(`sync:${feed().config.slug}`);
+    if (h.syncError) throw h.syncError;
     return { mode: (opts.mode ?? "incremental") as SyncResult["mode"], changed: false };
   },
 }));
@@ -71,6 +84,8 @@ function source(slug: string) {
 beforeEach(() => {
   h.events.length = 0;
   h.officeDeadlines.length = 0;
+  h.pinged.length = 0;
+  h.syncError = null;
   h.sources = [source("a"), source("b")];
 });
 
@@ -106,6 +121,19 @@ describe("syncAllSources: office lookups", () => {
   it("skips the office lookup on a purge", async () => {
     await syncAllSources({ mode: "purge" });
     expect(h.events).toEqual(["sync:a", "sync:b"]);
+  });
+});
+
+describe("IndexNow (src/lib/seo/indexnow-listings.ts)", () => {
+  it("is given each source's added, repriced, status-changed and removed listings", async () => {
+    await syncAllSources();
+    expect(h.pinged).toEqual([["listing-a"], ["listing-b"]]);
+  });
+
+  it("is still given what a failed sync had already saved", async () => {
+    h.syncError = new Error("feed down");
+    await expect(syncSource("id-a")).rejects.toThrow("feed down");
+    expect(h.pinged).toEqual([["listing-a"]]);
   });
 });
 

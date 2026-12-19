@@ -130,9 +130,9 @@ export const site = {
     /** The place the firm's SEO copy leads with (market-copy-draft, 2026-10-23): one place per element, never a town list. */
     focus: { city: "Gainesville", lake: "Lake Lanier" },
     /**
-     * Counties the firm serves, in the order copy lists them. A listing in one
-     * of these (or in an area guide's county) is in the firm's area: see
-     * src/lib/areas/firm-area.ts.
+     * Counties the firm serves. A listing in one of these (or in an area
+     * guide's county) is in the firm's area: see src/lib/areas/firm-area.ts.
+     * Which places are indexed is separate: src/config/corridor.ts.
      */
     counties: ["Hall", "Gwinnett", "Jackson", "Franklin", "Hart", "Madison", "Stephens"],
     /**
@@ -203,9 +203,6 @@ export const site = {
   /** Extra consumer-notice links for the footer (some states require them; Georgia doesn't). */
   legalLinks: [] as { label: string; href: string }[],
 } as const;
-
-/** The service area as a phrase for copy: "Franklin, Hart, … Hall and Gwinnett counties". */
-export const serviceCounties = `${site.market.counties.slice(0, -1).join(", ")} and ${site.market.counties.at(-1)} counties`;
 
 export const nav = [
   { label: "Buy", href: "/homes" },
