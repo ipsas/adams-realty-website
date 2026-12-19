@@ -1,5 +1,6 @@
 /**
- * A listing page's title, meta description and BreadcrumbList JSON-LD (/homes/[slug]).
+ * A listing page's title, meta description, and RealEstateListing and BreadcrumbList JSON-LD
+ * (/homes/[slug]).
  * Pure: built only from the listing's own facts and the existing formatters, so every
  * "missing fact" case is unit-tested (listing-seo.test.ts).
  */
@@ -8,6 +9,7 @@ import { site } from "@/config/site";
 import { guideForLocation } from "@/lib/areas/match";
 import {
   formatBaths,
+  formatFullAddress,
   formatNumber,
   formatPrice,
   formatStreet,
@@ -15,7 +17,9 @@ import {
   listingMetaDescription,
   PROPERTY_TYPE_LABELS,
 } from "@/lib/format";
+import { organizationId, type PostalAddress, websiteId } from "@/lib/json-ld";
 import { redactAccessCodes } from "@/lib/listings/excluded-fields";
+import { isBareLand } from "@/lib/listings/land";
 import { isMarketState, normalizeState } from "@/lib/state-name";
 
 export type ListingSeoInput = {
@@ -110,27 +114,146 @@ export function listingBreadcrumbs(l: ListingBreadcrumbInput): Breadcrumb[] {
 export type BreadcrumbListJsonLd = {
   "@context": "https://schema.org";
   "@type": "BreadcrumbList";
+  "@id": string;
   itemListElement: { "@type": "ListItem"; position: number; name: string; item: string }[];
 };
 
 /**
  * The visible breadcrumb's linked crumbs (`listingBreadcrumbs`) with absolute URLs, then
- * the listing itself.
+ * the listing itself. Its @id is the one `listingJsonLd` points at.
  */
 export function listingBreadcrumbJsonLd(
   l: ListingBreadcrumbInput,
   baseUrl: string,
 ): BreadcrumbListJsonLd {
   const base = baseUrl.replace(/\/+$/, "");
+  const url = `${base}/homes/${l.slug}`;
   const crumbs = [
     ...listingBreadcrumbs(l).flatMap((c) =>
       c.href ? [{ name: c.name, item: `${base}${c.href}` }] : [],
     ),
-    { name: formatStreet(l), item: `${base}/homes/${l.slug}` },
+    { name: formatStreet(l), item: url },
   ];
   return {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
+    "@id": `${url}#breadcrumb`,
     itemListElement: crumbs.map((c, i) => ({ "@type": "ListItem", position: i + 1, ...c })),
+  };
+}
+
+export type ListingJsonLdInput = ListingSeoInput & {
+  slug: string;
+  postalCode: string;
+  status: string;
+  listDate: string | null;
+  yearBuilt: number | null;
+  latitude: number | null;
+  longitude: number | null;
+};
+
+export type RealEstateListingJsonLd = {
+  "@context": "https://schema.org";
+  "@type": "RealEstateListing";
+  "@id": string;
+  name: string;
+  url: string;
+  isPartOf: { "@id": string };
+  publisher: { "@id": string };
+  breadcrumb: { "@id": string };
+  datePosted?: string;
+  description?: string;
+  image: string[];
+  offers: {
+    "@type": "Offer";
+    url: string;
+    price: number;
+    priceCurrency: "USD";
+    availability: "https://schema.org/InStock" | "https://schema.org/SoldOut";
+  };
+  about: {
+    "@type": "Place" | "Apartment" | "SingleFamilyResidence" | "House";
+    address: PostalAddress;
+    numberOfBedrooms?: number;
+    numberOfBathroomsTotal?: number;
+    floorSize?: { "@type": "QuantitativeValue"; value: number; unitCode: "FTK" };
+    yearBuilt?: number;
+    geo?: { "@type": "GeoCoordinates"; latitude: number; longitude: number };
+  };
+};
+
+/**
+ * The listing as a RealEstateListing, part of the site's WebSite and published by the firm.
+ * The firm is only the page's publisher: many listings are other brokerages', so nothing here
+ * says it offers or sells the property. A hidden address leaves out the street and coordinates.
+ */
+export function listingJsonLd(
+  l: ListingJsonLdInput,
+  media: readonly { kind: string; url: string }[],
+  baseUrl: string,
+): RealEstateListingJsonLd {
+  const url = `${baseUrl.replace(/\/+$/, "")}/homes/${l.slug}`;
+  // Bare land is a place, not a residence.
+  const residenceType = isBareLand(l)
+    ? "Place"
+    : l.propertyType === "condo"
+      ? "Apartment"
+      : l.propertyType === "single_family"
+        ? "SingleFamilyResidence"
+        : "House";
+  return {
+    "@context": "https://schema.org",
+    "@type": "RealEstateListing",
+    "@id": `${url}#listing`,
+    name: formatFullAddress(l),
+    url,
+    isPartOf: { "@id": websiteId(baseUrl) },
+    publisher: { "@id": organizationId(baseUrl) },
+    breadcrumb: { "@id": `${url}#breadcrumb` },
+    datePosted: l.listDate ?? undefined,
+    description: l.description ? redactAccessCodes(l.description) : undefined,
+    image: media
+      .filter((m) => m.kind === "photo")
+      .slice(0, 8)
+      .map((m) => m.url),
+    offers: {
+      "@type": "Offer",
+      url,
+      price: l.listPrice,
+      priceCurrency: "USD",
+      availability:
+        l.status === "active" || l.status === "coming_soon"
+          ? "https://schema.org/InStock"
+          : "https://schema.org/SoldOut",
+    },
+    about: {
+      "@type": residenceType,
+      address: l.hideAddress
+        ? {
+            "@type": "PostalAddress",
+            addressLocality: l.city,
+            addressRegion: normalizeState(l.state),
+            postalCode: l.postalCode,
+            addressCountry: "US",
+          }
+        : {
+            "@type": "PostalAddress",
+            streetAddress: formatStreet(l),
+            addressLocality: l.city,
+            addressRegion: normalizeState(l.state),
+            postalCode: l.postalCode,
+            addressCountry: "US",
+          },
+      numberOfBedrooms: l.bedrooms ?? undefined,
+      numberOfBathroomsTotal: l.bathrooms ?? undefined,
+      floorSize: l.livingAreaSqft
+        ? { "@type": "QuantitativeValue", value: l.livingAreaSqft, unitCode: "FTK" }
+        : undefined,
+      yearBuilt: l.yearBuilt ?? undefined,
+      geo:
+        l.latitude && l.longitude && !l.hideAddress
+          ? { "@type": "GeoCoordinates", latitude: l.latitude, longitude: l.longitude }
+          : undefined,
+    },
   };
 }

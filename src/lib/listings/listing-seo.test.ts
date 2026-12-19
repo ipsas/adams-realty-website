@@ -5,8 +5,10 @@ import {
   listingBreadcrumbJsonLd,
   listingBreadcrumbs,
   listingDescription,
+  listingJsonLd,
   listingTitle,
   type ListingBreadcrumbInput,
+  type ListingJsonLdInput,
   type ListingSeoInput,
 } from "./listing-seo";
 
@@ -152,6 +154,7 @@ describe("listingBreadcrumbs and listingBreadcrumbJsonLd", () => {
     const json = listingBreadcrumbJsonLd(l, baseUrl);
     expect(json["@context"]).toBe("https://schema.org");
     expect(json["@type"]).toBe("BreadcrumbList");
+    expect(json["@id"]).toBe(`${base}/homes/${l.slug}#breadcrumb`);
     expect(json.itemListElement).toEqual([
       ...linked.map((c, i) => ({
         "@type": "ListItem",
@@ -253,5 +256,166 @@ describe("listingBreadcrumbs and listingBreadcrumbJsonLd", () => {
   it("names a hidden address as the heading does", () => {
     const json = listingBreadcrumbJsonLd({ ...crumbHome, hideAddress: true }, base);
     expect(json.itemListElement.at(-1)?.name).toBe("Address withheld by seller");
+  });
+});
+
+describe("listingJsonLd", () => {
+  const house: ListingJsonLdInput & ListingBreadcrumbInput = {
+    slug: "48-lanier-view-dr-gainesville-ga-30501",
+    addressLine1: "48 Lanier View Dr",
+    unitNumber: null,
+    hideAddress: false,
+    city: "Gainesville",
+    state: "GA",
+    postalCode: "30501",
+    county: "Hall",
+    neighborhood: null,
+    listPrice: 425000,
+    bedrooms: 4,
+    bathrooms: 2.5,
+    livingAreaSqft: 2400,
+    propertyType: "single_family",
+    description: "Brick ranch near the lake.",
+    status: "active",
+    listDate: "2026-11-02",
+    yearBuilt: 1998,
+    latitude: 34.3,
+    longitude: -83.82,
+  };
+  const land: typeof house = {
+    ...house,
+    slug: "0-mcever-rd-oakwood-ga-30566",
+    addressLine1: "0 McEver Rd",
+    city: "Oakwood",
+    postalCode: "30566",
+    propertyType: "land",
+    bedrooms: null,
+    bathrooms: null,
+    livingAreaSqft: null,
+    yearBuilt: null,
+  };
+  const hidden: typeof house = { ...house, hideAddress: true };
+  const media = [
+    { kind: "photo", url: "https://photos.example/1.jpg" },
+    { kind: "virtual_tour", url: "https://tours.example/1" },
+    { kind: "photo", url: "https://photos.example/2.jpg" },
+  ];
+  const url = `${base}/homes/${house.slug}`;
+
+  /** What the page's script tag holds: JSON drops the `undefined` properties. */
+  function emitted(l: typeof house, baseUrl = base) {
+    return JSON.parse(JSON.stringify(listingJsonLd(l, media, baseUrl)));
+  }
+
+  it("is the listing, tied to the site, the firm and its breadcrumbs", () => {
+    expect(emitted(house)).toEqual({
+      "@context": "https://schema.org",
+      "@type": "RealEstateListing",
+      "@id": `${url}#listing`,
+      name: "48 Lanier View Dr, Gainesville, GA 30501",
+      url,
+      isPartOf: { "@id": "https://adamsrealtyga.com/#website" },
+      publisher: { "@id": "https://adamsrealtyga.com/#organization" },
+      breadcrumb: { "@id": `${url}#breadcrumb` },
+      datePosted: "2026-11-02",
+      description: "Brick ranch near the lake.",
+      image: ["https://photos.example/1.jpg", "https://photos.example/2.jpg"],
+      offers: {
+        "@type": "Offer",
+        url,
+        price: 425000,
+        priceCurrency: "USD",
+        availability: "https://schema.org/InStock",
+      },
+      about: {
+        "@type": "SingleFamilyResidence",
+        address: {
+          "@type": "PostalAddress",
+          streetAddress: "48 Lanier View Dr",
+          addressLocality: "Gainesville",
+          addressRegion: "GA",
+          postalCode: "30501",
+          addressCountry: "US",
+        },
+        numberOfBedrooms: 4,
+        numberOfBathroomsTotal: 2.5,
+        floorSize: { "@type": "QuantitativeValue", value: 2400, unitCode: "FTK" },
+        yearBuilt: 1998,
+        geo: { "@type": "GeoCoordinates", latitude: 34.3, longitude: -83.82 },
+      },
+    });
+  });
+
+  it("is a Place in the US for bare land, without a house's facts", () => {
+    expect(emitted(land).about).toEqual({
+      "@type": "Place",
+      address: {
+        "@type": "PostalAddress",
+        streetAddress: "0 McEver Rd",
+        addressLocality: "Oakwood",
+        addressRegion: "GA",
+        postalCode: "30566",
+        addressCountry: "US",
+      },
+      geo: { "@type": "GeoCoordinates", latitude: 34.3, longitude: -83.82 },
+    });
+  });
+
+  it("leaves out a hidden address's street and coordinates, and keeps the country", () => {
+    const json = emitted(hidden);
+    expect(json.about.address).toEqual({
+      "@type": "PostalAddress",
+      addressLocality: "Gainesville",
+      addressRegion: "GA",
+      postalCode: "30501",
+      addressCountry: "US",
+    });
+    expect(json.about).not.toHaveProperty("geo");
+    expect(json.name).toBe("Gainesville, GA 30501");
+    expect(JSON.stringify(json)).not.toContain("48 Lanier View Dr");
+  });
+
+  it.each([
+    ["condo", "Apartment"],
+    ["single_family", "SingleFamilyResidence"],
+    ["townhouse", "House"],
+    // A farm with a house on it is a residence.
+    ["farm_ranch", "House"],
+  ])("describes a %s with bedrooms as %s", (propertyType, type) => {
+    expect(emitted({ ...house, propertyType }).about["@type"]).toBe(type);
+  });
+
+  it.each([
+    ["active", "InStock"],
+    ["coming_soon", "InStock"],
+    ["pending", "SoldOut"],
+    ["closed", "SoldOut"],
+  ])("marks a listing that is %s as %s", (status, availability) => {
+    expect(emitted({ ...house, status }).offers.availability).toBe(
+      `https://schema.org/${availability}`,
+    );
+  });
+
+  it.each([base, `${base}/`, `${base}//`])(
+    "points at the breadcrumbs the page emits, with base URL %s",
+    (baseUrl) => {
+      for (const l of [house, land, hidden]) {
+        const json = emitted(l, baseUrl);
+        const canonical = `${base}/homes/${l.slug}`;
+        expect(json.breadcrumb["@id"]).toBe(`${canonical}#breadcrumb`);
+        expect(listingBreadcrumbJsonLd(l, baseUrl)["@id"]).toBe(json.breadcrumb["@id"]);
+        expect(json["@id"]).toBe(`${canonical}#listing`);
+        expect(json.url).toBe(canonical);
+        expect(json.offers.url).toBe(canonical);
+        expect(json.isPartOf["@id"]).toBe(`${base}/#website`);
+        expect(json.publisher["@id"]).toBe(`${base}/#organization`);
+      }
+    },
+  );
+
+  it("never says the firm offers or sells the property", () => {
+    for (const l of [house, land, hidden]) {
+      expect(JSON.stringify(emitted(l))).not.toMatch(/"(offeredBy|seller)"/);
+    }
   });
 });
