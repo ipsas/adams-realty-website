@@ -443,6 +443,7 @@ function popupNode(p: MapPin, year: number, small = false): HTMLElement {
 function telLink(phone: PhoneLink, className: string): HTMLAnchorElement {
   const link = document.createElement("a");
   link.href = phone.href;
+  link.dataset.ctaPosition = "compliance";
   link.className = `${className} hover:underline`;
   link.textContent = phone.text;
   return link;

@@ -1,14 +1,18 @@
+import type { Area } from "@/config/areas";
 import type { Facet } from "@/config/facets";
 import { env } from "@/lib/env";
 import {
   type AgentProfile,
   agentJsonLd,
   agentsCollectionJsonLd,
+  areaJsonLd,
   areasCollectionJsonLd,
+  breadcrumbJsonLd,
   facetJsonLd,
-  type HomesListItem,
   homesCollectionJsonLd,
+  type ListedHome,
   organizationJsonLd,
+  type PageRef,
   sellPageJsonLd,
   serializeJsonLd,
   websiteJsonLd,
@@ -23,7 +27,7 @@ export function JsonLd({ data }: { data: unknown }) {
   );
 }
 
-/** The firm as a schema.org RealEstateAgent (home, About and Contact pages). */
+/** The firm as a schema.org RealEstateAgent: once per page, from the root layout only. */
 export function OrganizationJsonLd() {
   return <JsonLd data={organizationJsonLd(env.NEXT_PUBLIC_SITE_URL)} />;
 }
@@ -31,6 +35,11 @@ export function OrganizationJsonLd() {
 /** The site as a schema.org WebSite published by the firm (home page only). */
 export function WebSiteJsonLd() {
   return <JsonLd data={websiteJsonLd(env.NEXT_PUBLIC_SITE_URL)} />;
+}
+
+/** Breadcrumbs for a page with no graph of its own: the home page, then `crumbs`, ending with the page. */
+export function BreadcrumbJsonLd({ crumbs }: { crumbs: readonly PageRef[] }) {
+  return <JsonLd data={breadcrumbJsonLd(crumbs, env.NEXT_PUBLIC_SITE_URL)} />;
 }
 
 /** An agent as a schema.org Person working for the firm (agent profile page). */
@@ -57,18 +66,17 @@ export function AreasCollectionJsonLd({
   return <JsonLd data={areasCollectionJsonLd(areas, env.NEXT_PUBLIC_SITE_URL)} />;
 }
 
-/** The bare homes search as a schema.org CollectionPage listing the cards it shows (/homes). */
-export function HomesCollectionJsonLd({ listings }: { listings: readonly HomesListItem[] }) {
-  return <JsonLd data={homesCollectionJsonLd(listings, env.NEXT_PUBLIC_SITE_URL)} />;
+/** A guide as a schema.org Place with its breadcrumbs (/areas/[slug], the corridor's guides only). */
+export function AreaJsonLd({ area }: { area: Area }) {
+  return <JsonLd data={areaJsonLd(area, env.NEXT_PUBLIC_SITE_URL)} />;
+}
+
+/** The bare homes search as a schema.org CollectionPage listing the site's landing pages (/homes). */
+export function HomesCollectionJsonLd({ pages }: { pages: readonly PageRef[] }) {
+  return <JsonLd data={homesCollectionJsonLd(pages, env.NEXT_PUBLIC_SITE_URL)} />;
 }
 
 /** A facet page as a schema.org CollectionPage listing the cards it shows (/areas/…/no-hoa, /schools/…). */
-export function FacetJsonLd({
-  facet,
-  listings,
-}: {
-  facet: Facet;
-  listings: readonly HomesListItem[];
-}) {
-  return <JsonLd data={facetJsonLd(facet, listings, env.NEXT_PUBLIC_SITE_URL)} />;
+export function FacetJsonLd({ facet, homes }: { facet: Facet; homes: readonly ListedHome[] }) {
+  return <JsonLd data={facetJsonLd(facet, homes, env.NEXT_PUBLIC_SITE_URL)} />;
 }

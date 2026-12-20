@@ -5,7 +5,7 @@
  * "missing fact" case is unit-tested (listing-seo.test.ts).
  */
 import { areaHref } from "@/config/areas";
-import { corridorGuide } from "@/config/corridor";
+import { corridorGuide, namesUnpromotedPlace } from "@/config/corridor";
 import { site } from "@/config/site";
 import { guideForLocation } from "@/lib/areas/match";
 import {
@@ -18,7 +18,13 @@ import {
   listingMetaDescription,
   PROPERTY_TYPE_LABELS,
 } from "@/lib/format";
-import { organizationId, type PostalAddress, websiteId } from "@/lib/json-ld";
+import {
+  type FirmRef,
+  firmRef,
+  organizationId,
+  type PostalAddress,
+  websiteId,
+} from "@/lib/json-ld";
 import { redactAccessCodes } from "@/lib/listings/excluded-fields";
 import { isBareLand } from "@/lib/listings/land";
 import { isMarketState, normalizeState } from "@/lib/state-name";
@@ -161,6 +167,7 @@ export type RealEstateListingJsonLd = {
   url: string;
   isPartOf: { "@id": string };
   publisher: { "@id": string };
+  provider: FirmRef;
   breadcrumb: { "@id": string };
   datePosted?: string;
   description?: string;
@@ -185,8 +192,9 @@ export type RealEstateListingJsonLd = {
 
 /**
  * The listing as a RealEstateListing, part of the site's WebSite and published by the firm.
- * The firm is only the page's publisher: many listings are other brokerages', so nothing here
- * says it offers or sells the property. A hidden address leaves out the street and coordinates.
+ * The firm is only the page's publisher and provider (who to call about it): many listings are
+ * other brokerages', so nothing here says it offers or sells the property. A hidden address
+ * leaves out the street and coordinates.
  */
 export function listingJsonLd(
   l: ListingJsonLdInput,
@@ -194,6 +202,7 @@ export function listingJsonLd(
   baseUrl: string,
 ): RealEstateListingJsonLd {
   const url = `${baseUrl.replace(/\/+$/, "")}/homes/${l.slug}`;
+  const description = l.description ? redactAccessCodes(l.description) : undefined;
   // Bare land is a place, not a residence.
   const residenceType = isBareLand(l)
     ? "Place"
@@ -210,9 +219,10 @@ export function listingJsonLd(
     url,
     isPartOf: { "@id": websiteId(baseUrl) },
     publisher: { "@id": organizationId(baseUrl) },
+    provider: firmRef(baseUrl),
     breadcrumb: { "@id": `${url}#breadcrumb` },
     datePosted: l.listDate ?? undefined,
-    description: l.description ? redactAccessCodes(l.description) : undefined,
+    description: description && namesUnpromotedPlace(description) ? undefined : description,
     image: media
       .filter((m) => m.kind === "photo")
       .slice(0, 8)

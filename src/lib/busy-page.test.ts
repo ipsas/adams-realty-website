@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { site } from "@/config/site";
 import { busyPageHtml, retryHref, SHORT_WAIT_S, waitPhrase } from "./busy-page";
 
@@ -104,6 +104,38 @@ describe("the 429 page", () => {
     });
     expect(evil).not.toContain("<script>x</script>");
     expect(evil).toContain('href="/homes?q=%22%3E%3Cscript%3Ex%3C%2Fscript%3E"');
+  });
+
+  it("counts a tap on the office phone with the site's own three words", async () => {
+    const script = (pathname: string) =>
+      /<script>(document\.querySelector.*?)<\/script>/.exec(
+        busyPageHtml({ retryAfter: 45, pathname, search: "" }),
+      )![1];
+    const tap = async (pathname: string, stored: string | null) => {
+      let click = () => {};
+      const sendBeacon = vi.fn((url: string, body: Blob) => Boolean(url && body));
+      new Function("document", "navigator", "sessionStorage", script(pathname))(
+        {
+          querySelector: () => ({ addEventListener: (_: string, fn: () => void) => (click = fn) }),
+        },
+        { sendBeacon },
+        { getItem: (key: string) => (key === "ar:referrer" ? stored : null) },
+      );
+      click();
+      const [url, body] = sendBeacon.mock.calls[0];
+      return [url, body.type, JSON.parse(await body.text())];
+    };
+    expect(html).toContain('data-cta-position="inline"');
+    expect(await tap("/areas/buford/no-hoa", "ai")).toEqual([
+      "/api/telemetry/tel-click",
+      "application/json",
+      { page_class: "facet_feature", cta_position: "inline", referrer_class: "ai" },
+    ]);
+    expect((await tap("/homes", null))[2]).toMatchObject({
+      page_class: "search",
+      referrer_class: "direct",
+    });
+    expect(script("/homes/</script>'x")).not.toContain("'x");
   });
 
   it("says how long to wait in plain words", () => {

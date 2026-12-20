@@ -1,4 +1,6 @@
 import { site } from "@/config/site";
+import { SESSION_KEYS } from "@/lib/store-keys";
+import { pageClass, TEL_CLICK_PATH } from "@/lib/telemetry/tel-click";
 import { THEME_COLORS, THEME_SCRIPT } from "@/lib/theme-script";
 
 /**
@@ -38,6 +40,13 @@ export function retryHref(pathname: string, search: string): string {
   const q = params.toString();
   return q ? `${pathname}?${q}` : pathname;
 }
+
+/**
+ * Counts a tap on the phone link, as TelClickTracker does on the site's own pages. The path
+ * only picks one of the fixed page classes, so nothing from the request reaches the script.
+ */
+const countTap = (pathname: string) =>
+  `document.querySelector('[data-cta-position]').addEventListener('click',function(){try{navigator.sendBeacon('${TEL_CLICK_PATH}',new Blob([JSON.stringify({page_class:'${pageClass(pathname)}',cta_position:'inline',referrer_class:sessionStorage.getItem('${SESSION_KEYS.referrer}')||'direct'})],{type:'application/json'}))}catch(e){}})`;
 
 const tel = (phone: string) => `tel:+1${phone.replace(/\D/g, "")}`;
 
@@ -140,8 +149,9 @@ a:focus-visible,.btn:focus-visible{outline:2px solid var(--link);outline-offset:
 ${actions}
 </div>
 ${signInLine}
-<p class="small">Questions? Call ${esc(site.legalName)} at <a href="${tel(site.phone)}" data-testid="busy-phone">${esc(site.phone)}</a>.</p>
+<p class="small">Questions? Call ${esc(site.legalName)} at <a href="${tel(site.phone)}" data-cta-position="inline" data-testid="busy-phone">${esc(site.phone)}</a>.</p>
 </main>
+<script>${countTap(opts.pathname)}</script>
 </body>
 </html>`;
 }

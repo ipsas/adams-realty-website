@@ -1,7 +1,9 @@
-import { Camera, ChartNoAxesCombined, Handshake, Megaphone } from "lucide-react";
+import { ArrowRight, Camera, ChartNoAxesCombined, Handshake, Megaphone } from "lucide-react";
 import type { Metadata } from "next";
+import { CallBar, CallLink } from "@/components/content/call-link";
 import { SellJsonLd } from "@/components/seo/json-ld";
 import { ValuationForm } from "@/components/sell/valuation-form";
+import { LinkButton } from "@/components/ui/button";
 import { Photo } from "@/components/ui/photo";
 import { Container } from "@/components/ui/section";
 import { site } from "@/config/site";
@@ -54,8 +56,8 @@ export default function SellPage() {
           fallbackClassName="from-brand-800 to-brand-900 [&>svg]:hidden"
         />
         <div className="absolute inset-0 -z-10 bg-gradient-to-r from-brand-900 via-brand-900/85 to-brand-900/30" />
-        <Container className="grid grid-cols-1 gap-12 py-20 lg:grid-cols-[1fr_440px] lg:py-28">
-          <div className="text-white">
+        <Container className="py-20 lg:py-28">
+          <div className="max-w-2xl text-white">
             <p className="mb-3 text-xs font-semibold tracking-[0.18em] text-brass-400 uppercase">
               Sell with Adams
             </p>
@@ -67,13 +69,17 @@ export default function SellPage() {
               property — with one local point of contact from list to close. Start with a free,
               no-obligation valuation.
             </p>
-          </div>
-          <div id="valuation" className="scroll-mt-24 rounded-3xl bg-surface p-6 shadow-pop sm:p-8">
-            <h2 className="text-xl font-semibold text-ink">What&apos;s my home worth?</h2>
-            <p className="mt-1 mb-6 text-sm text-muted">
-              Tell us about your home or land, and a local agent will prepare a personal valuation.
-            </p>
-            <ValuationForm />
+            <div className="mt-9 flex flex-wrap gap-3">
+              <CallLink position="hero" variant="inverse" className="w-full sm:w-auto" />
+              <LinkButton
+                href="#valuation"
+                size="lg"
+                variant="ghost"
+                className="w-full text-white hover:bg-white/10 hover:text-white sm:w-auto"
+              >
+                What&apos;s my home worth? <ArrowRight />
+              </LinkButton>
+            </div>
           </div>
         </Container>
       </section>
@@ -97,6 +103,24 @@ export default function SellPage() {
           ))}
         </ol>
       </Container>
+
+      <section id="valuation" className="scroll-mt-24 bg-brass-100 py-16 sm:py-20">
+        <Container className="grid grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,1fr)_440px] lg:gap-16">
+          <div className="max-w-xl">
+            <h2 className="font-display-tight text-4xl font-normal text-ink">
+              What&apos;s my home worth?
+            </h2>
+            <p className="mt-4 text-lg leading-relaxed text-ink-soft">
+              Tell us about your home or land, and a local agent will prepare a personal valuation.
+            </p>
+          </div>
+          <div className="rounded-3xl bg-surface p-6 shadow-pop sm:p-8">
+            <ValuationForm />
+          </div>
+        </Container>
+      </section>
+
+      <CallBar />
     </>
   );
 }

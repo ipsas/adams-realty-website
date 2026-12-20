@@ -18,6 +18,7 @@ import { addressLines, formatLongDate, mailtoHref, telHref } from "@/components/
 import { ContactMethods } from "@/components/content/contact-methods";
 import { KeyPoints, LegalLayout, LegalSection, type TocItem } from "@/components/content/legal";
 import { PageIntro } from "@/components/content/page-intro";
+import { BreadcrumbJsonLd } from "@/components/seo/json-ld";
 import { site } from "@/config/site";
 import { pageOpenGraph } from "@/lib/og";
 
@@ -56,6 +57,7 @@ const TOC: TocItem[] = [
 export default function TermsPage() {
   return (
     <>
+      <BreadcrumbJsonLd crumbs={[{ name: "Terms of use", path: "/terms" }]} />
       <PageIntro
         eyebrow="Legal"
         title="Terms of use"
@@ -402,7 +404,14 @@ function DmcaAgent() {
         </address>
       ),
     },
-    { label: "Phone", value: <a href={telHref(dmca.phone)}>{dmca.phone}</a> },
+    {
+      label: "Phone",
+      value: (
+        <a href={telHref(dmca.phone)} data-cta-position="compliance">
+          {dmca.phone}
+        </a>
+      ),
+    },
     {
       label: "Email",
       value: (

@@ -84,14 +84,14 @@ const areaStatsBySlug = listingsCache(
 
 /** Home page featured homes. */
 export const getCachedFeaturedListings = listingsCache(
-  "featured-corridor-listings",
+  "featured-corridor-cards",
   (limit: number) => getFeaturedListings(limit),
   reviveCards,
 );
 
 /** Home page newest homes. */
 export const getCachedNewestListings = listingsCache(
-  "newest-corridor-listings",
+  "newest-corridor-cards",
   (limit: number) => getNewestListings(limit),
   reviveCards,
 );

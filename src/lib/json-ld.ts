@@ -1,12 +1,17 @@
 /**
- * schema.org JSON-LD for the firm (RealEstateAgent) and its agents (Person); office hours are parsed from `site.hours`.
+ * schema.org JSON-LD for the firm (RealEstateAgent), its agents (Person) and the site's pages.
  * Pure: only facts from src/config/site.ts and the agents table, and the base
  * URL is passed in, so tests can cover every "settings lack X" case. Optional
  * properties are left out, never set to `undefined`.
- * The broker is the one employee, referenced by her agent page's Person @id; the other agents
- * link back via their own Person's worksFor. The homepage also emits a WebSite node whose publisher
- * is the firm's @id (`/#organization`).
- * Left out (no provided facts, or no data on every page): geo, sameAs, priceRange, ratings/reviews.
+ *
+ * The root layout emits the one full firm node (`/#real-estate-agent`) on every page with the
+ * site header. Other nodes point at its @id (`firmRef` repeats its name and phone, where the
+ * phone belongs beside the page), so nothing else may describe the firm differently. The broker
+ * is the one employee, referenced by the broker's agent page's Person @id; agents link back via
+ * their own Person's worksFor.
+ * Left out: the postal address (only the footer shows it), and geo, sameAs, priceRange and
+ * ratings/reviews (no provided facts: `site.social` holds no real profile yet). No node names
+ * Royston or Franklin County.
  */
 import { telHref } from "@/components/content/contact";
 import { type Area, areaHref } from "@/config/areas";
@@ -29,7 +34,7 @@ export type FirmSettings = {
   brokerLicense: string | null;
   /** `slug` is the broker's agent page (/agents/<slug>). */
   broker: { name: string; slug: string };
-  market: { stateName: string; counties: readonly string[] };
+  market: { stateName: string };
 };
 
 export type AgentProfile = {
@@ -39,6 +44,8 @@ export type AgentProfile = {
   phone: string | null;
   email: string;
   photoUrl: string | null;
+  /** The agent's own license number, which their page shows whenever it is set. */
+  licenseNumber?: string | null;
 };
 
 export type PostalAddress = {
@@ -59,9 +66,21 @@ export type OpeningHoursSpecification = {
 
 export type PropertyValue = { "@type": "PropertyValue"; propertyID: string; value: string };
 
-export type AdministrativeArea = { "@type": "AdministrativeArea"; name: string };
+export type State = { "@type": "State"; name: string };
 
-export type City = { "@type": "City"; name: string };
+export type ServedArea = {
+  "@type": "City" | "AdministrativeArea";
+  name: string;
+  containedInPlace: State;
+};
+
+/** The firm as other nodes name it: the sitewide node's @id with its name and phone. */
+export type FirmRef = {
+  "@type": "RealEstateAgent";
+  "@id": string;
+  name: string;
+  telephone: string;
+};
 
 export type RealEstateAgentJsonLd = {
   "@context": "https://schema.org";
@@ -77,7 +96,7 @@ export type RealEstateAgentJsonLd = {
   email: string;
   openingHoursSpecification?: OpeningHoursSpecification[];
   identifier?: PropertyValue;
-  areaServed?: (AdministrativeArea | City)[];
+  areaServed: ServedArea[];
   employee: { "@id": string };
 };
 
@@ -91,6 +110,11 @@ export type PersonJsonLd = {
   telephone?: string;
   email: string;
   image?: string;
+  hasCredential?: {
+    "@type": "EducationalOccupationalCredential";
+    credentialCategory: "license";
+    identifier: string;
+  };
   worksFor: { "@type": "RealEstateAgent"; "@id": string; name: string };
 };
 
@@ -111,6 +135,12 @@ export type ListItemRef = { "@type": "ListItem"; position: number; item: { "@id"
 
 export type BreadcrumbItem = { "@type": "ListItem"; position: number; name: string; item: string };
 
+export type BreadcrumbList = {
+  "@type": "BreadcrumbList";
+  "@id": string;
+  itemListElement: BreadcrumbItem[];
+};
+
 export type AgentsCollectionJsonLd = {
   "@context": "https://schema.org";
   "@graph": [
@@ -121,6 +151,7 @@ export type AgentsCollectionJsonLd = {
       name: string;
       about: { "@id": string };
       publisher: { "@id": string };
+      provider: FirmRef;
       isPartOf: { "@id": string };
       breadcrumb: { "@id": string };
       mainEntity: {
@@ -129,7 +160,7 @@ export type AgentsCollectionJsonLd = {
         itemListElement: ListItemRef[];
       };
     },
-    { "@type": "BreadcrumbList"; "@id": string; itemListElement: BreadcrumbItem[] },
+    BreadcrumbList,
   ];
 };
 
@@ -155,7 +186,7 @@ export type SellPageJsonLd = {
       about: { "@id": string };
       breadcrumb: { "@id": string };
     },
-    { "@type": "BreadcrumbList"; "@id": string; itemListElement: BreadcrumbItem[] },
+    BreadcrumbList,
     {
       "@type": "Service";
       "@id": string;
@@ -173,7 +204,8 @@ export const AREAS_PAGE_TITLE = "Area guides";
 
 export type ListItemLink = { "@type": "ListItem"; position: number; url: string; name: string };
 
-export type AreasCollectionJsonLd = {
+/** A collection page's graph: the page, listing its items in the order it shows them, and its breadcrumbs. */
+export type CollectionJsonLd<Item = ListItemLink> = {
   "@context": "https://schema.org";
   "@graph": [
     {
@@ -183,14 +215,11 @@ export type AreasCollectionJsonLd = {
       name: string;
       isPartOf: { "@id": string };
       publisher: { "@id": string };
+      provider: FirmRef;
       breadcrumb: { "@id": string };
-      mainEntity: {
-        "@type": "ItemList";
-        numberOfItems: number;
-        itemListElement: ListItemLink[];
-      };
+      mainEntity: { "@type": "ItemList"; numberOfItems: number; itemListElement: Item[] };
     },
-    { "@type": "BreadcrumbList"; "@id": string; itemListElement: BreadcrumbItem[] },
+    BreadcrumbList,
   ];
 };
 
@@ -200,19 +229,29 @@ export const HOMES_PAGE_CRUMB = "Homes for sale";
 /** The bare /homes page's heading (`searchHeading` with no filters), its CollectionPage name. */
 export const HOMES_PAGE_HEADING = `${HOMES_PAGE_CRUMB} in ${site.coverage.name}`;
 
-/** Structural subset of a listing card the /homes builder reads; `ListingCardData` satisfies it. */
-export type HomesListItem = {
+/** A page of the site: its path and its name. */
+export type PageRef = { path: string; name: string };
+
+/** Structural subset of a listing card the facet builder reads; `ListingCardData` satisfies it. */
+export type ListedHome = {
   slug: string;
   addressLine1: string;
   unitNumber: string | null;
   hideAddress: boolean;
+  listPrice: number;
 };
 
-/** The same two nodes as /areas, about /homes. */
-export type HomesCollectionJsonLd = AreasCollectionJsonLd;
-
-/** The same two nodes as /areas, about a facet page. */
-export type FacetJsonLd = AreasCollectionJsonLd;
+/** A listing card: its link and street line, and the listing at the card's price. */
+export type ListedHomeItem = ListItemLink & {
+  item: {
+    "@type": "RealEstateListing";
+    /** The listing page's own RealEstateListing node. */
+    "@id": string;
+    url: string;
+    name: string;
+    offers: { "@type": "Offer"; price: number; priceCurrency: "USD" };
+  };
+};
 
 /** JSON for a `<script type="application/ld+json">`; escaping "<" keeps any text from closing the tag. */
 export function serializeJsonLd(data: unknown): string {
@@ -280,43 +319,25 @@ export function parseOfficeHours(hours: string | null): OpeningHours | null {
   return { dayOfWeek: DAY_NAMES.slice(from, to + 1), opens, closes };
 }
 
-/** The county the corridor cities follow in the #organization node's areaServed. */
-const CORRIDOR_COUNTY = "Hall";
-
-/** Corridor cities listed in areaServed, in this order, right after Hall County. */
-const CORRIDOR_CITIES = [
-  "Gainesville",
-  "Oakwood",
-  "Flowery Branch",
-  "Buford",
-  "Dacula",
-  "Braselton",
-  "Sugar Hill",
-  "Hoschton",
-] as const;
-
 /**
- * Hall County (when served), then the corridor cities: the places the site is indexed for
- * (src/config/corridor.ts), not every county the firm serves. The caller omits areaServed,
- * cities included, when there are no counties.
+ * The places the site is indexed for (src/config/corridor.ts), not every county the firm
+ * serves: the eight towns and lake, then Hall County.
  */
-function areaServed(market: FirmSettings["market"]): (AdministrativeArea | City)[] {
-  const county = (name: string): AdministrativeArea => ({
-    "@type": "AdministrativeArea",
-    name: `${name} County, ${market.stateName}`,
-  });
-  const cities = CORRIDOR_CITIES.map((name): City => ({
-    "@type": "City",
-    name: `${name}, ${market.stateName}`,
-  }));
-  return [
-    ...(market.counties.includes(CORRIDOR_COUNTY) ? [county(CORRIDOR_COUNTY)] : []),
-    ...cities,
-  ];
+function areaServed({ stateName }: FirmSettings["market"]): ServedArea[] {
+  const containedInPlace: State = { "@type": "State", name: stateName };
+  return [false, true].flatMap((county) =>
+    corridorAreas
+      .filter((a) => !!a.wholeCounty === county)
+      .map((a) => ({
+        "@type": county ? ("AdministrativeArea" as const) : ("City" as const),
+        name: a.name,
+        containedInPlace,
+      })),
+  );
 }
 
 export function organizationId(baseUrl: string): string {
-  return `${trimSlash(baseUrl)}/#organization`;
+  return `${trimSlash(baseUrl)}/#real-estate-agent`;
 }
 
 export function websiteId(baseUrl: string): string {
@@ -327,7 +348,50 @@ export function agentId(baseUrl: string, slug: string): string {
   return `${trimSlash(baseUrl)}/agents/${slug}#person`;
 }
 
-/** The firm, by the area it serves: no postal address, which only the footer shows. */
+/** The firm as the provider of a page: the sitewide node's @id, name and phone. */
+export function firmRef(
+  baseUrl: string,
+  settings: Pick<FirmSettings, "name" | "phone"> = site,
+): FirmRef {
+  return {
+    "@type": "RealEstateAgent",
+    "@id": organizationId(baseUrl),
+    name: settings.name,
+    telephone: intlDashed(settings.phone),
+  };
+}
+
+/** A page's BreadcrumbList node; its last crumb is the page itself. */
+function breadcrumbList(baseUrl: string, crumbs: readonly PageRef[]): BreadcrumbList {
+  const items = crumbs.map((c, i): BreadcrumbItem => ({
+    "@type": "ListItem",
+    position: i + 1,
+    name: c.name,
+    item: c.path === "/" ? trimSlash(baseUrl) : absolute(baseUrl, c.path),
+  }));
+  return {
+    "@type": "BreadcrumbList",
+    "@id": `${items[items.length - 1].item}#breadcrumb`,
+    itemListElement: items,
+  };
+}
+
+/**
+ * Breadcrumbs for a page with no graph of its own (About, Contact, the policies, an agent):
+ * the home page, then `crumbs`, the last of them the page itself.
+ */
+export function breadcrumbJsonLd(
+  crumbs: readonly PageRef[],
+  baseUrl: string,
+  settings: Pick<FirmSettings, "name"> = site,
+): { "@context": "https://schema.org" } & BreadcrumbList {
+  return {
+    "@context": "https://schema.org",
+    ...breadcrumbList(baseUrl, [{ name: settings.name, path: "/" }, ...crumbs]),
+  };
+}
+
+/** The firm, by the area it serves: the one full node, the same on every page. */
 export function organizationJsonLd(
   baseUrl: string,
   settings: FirmSettings = site,
@@ -341,7 +405,7 @@ export function organizationJsonLd(
     name: settings.name,
     alternateName: [settings.legalName],
     legalName: settings.legalName,
-    url: `${trimSlash(baseUrl)}/`,
+    url: trimSlash(baseUrl),
     // src/app/icon.svg, served at /icon.svg.
     logo: absolute(baseUrl, "/icon.svg"),
     image: absolute(baseUrl, OG_DEFAULT_IMAGE.url),
@@ -368,7 +432,7 @@ export function organizationJsonLd(
           },
         }
       : {}),
-    ...(market.counties.length > 0 ? { areaServed: areaServed(market) } : {}),
+    areaServed: areaServed(market),
     employee: { "@id": agentId(baseUrl, settings.broker.slug) },
   };
 }
@@ -385,9 +449,18 @@ export function agentJsonLd(
     name: agent.name,
     url: absolute(baseUrl, `/agents/${agent.slug}`),
     ...(agent.title ? { jobTitle: agent.title } : {}),
-    ...(agent.phone ? { telephone: e164(agent.phone) } : {}),
+    ...(agent.phone ? { telephone: intlDashed(agent.phone) } : {}),
     email: agent.email,
     ...(agent.photoUrl ? { image: absolute(baseUrl, agent.photoUrl) } : {}),
+    ...(agent.licenseNumber
+      ? {
+          hasCredential: {
+            "@type": "EducationalOccupationalCredential" as const,
+            credentialCategory: "license" as const,
+            identifier: agent.licenseNumber,
+          },
+        }
+      : {}),
     worksFor: { "@type": "RealEstateAgent", "@id": organizationId(baseUrl), name: settings.name },
   };
 }
@@ -429,6 +502,7 @@ export function agentsCollectionJsonLd(
         name: AGENTS_PAGE_TITLE,
         about: { "@id": organizationId(baseUrl) },
         publisher: { "@id": organizationId(baseUrl) },
+        provider: firmRef(baseUrl),
         isPartOf: { "@id": websiteId(baseUrl) },
         breadcrumb: { "@id": `${url}#breadcrumb` },
         mainEntity: {
@@ -441,14 +515,10 @@ export function agentsCollectionJsonLd(
           })),
         },
       },
-      {
-        "@type": "BreadcrumbList",
-        "@id": `${url}#breadcrumb`,
-        itemListElement: [
-          { "@type": "ListItem", position: 1, name: settings.name, item: base },
-          { "@type": "ListItem", position: 2, name: AGENTS_PAGE_TITLE, item: url },
-        ],
-      },
+      breadcrumbList(baseUrl, [
+        { name: settings.name, path: "/" },
+        { name: AGENTS_PAGE_TITLE, path: "/agents" },
+      ]),
     ],
   };
 }
@@ -473,14 +543,10 @@ export function sellPageJsonLd(baseUrl: string, settings: SellPageSettings = sit
         about: { "@id": organizationId(baseUrl) },
         breadcrumb: { "@id": `${url}#breadcrumb` },
       },
-      {
-        "@type": "BreadcrumbList",
-        "@id": `${url}#breadcrumb`,
-        itemListElement: [
-          { "@type": "ListItem", position: 1, name: settings.name, item: base },
-          { "@type": "ListItem", position: 2, name: "Sell", item: url },
-        ],
-      },
+      breadcrumbList(baseUrl, [
+        { name: settings.name, path: "/" },
+        { name: "Sell", path: "/sell" },
+      ]),
       {
         "@type": "Service",
         "@id": `${url}#service`,
@@ -499,109 +565,14 @@ export function sellPageJsonLd(baseUrl: string, settings: SellPageSettings = sit
   };
 }
 
-/**
- * The /areas hub as a CollectionPage whose ItemList links each guide (in the order the page shows
- * them), plus its breadcrumbs. Only each guide's URL and name: no live counts, prices or dates.
- */
-export function areasCollectionJsonLd(
-  guides: readonly Pick<Area, "slug" | "name">[],
+/** A collection page's graph; the last of `crumbs` is the page itself. */
+function collectionJsonLd<Item>(
+  name: string,
+  crumbs: readonly PageRef[],
+  items: Item[],
   baseUrl: string,
-  settings: Pick<FirmSettings, "name"> = site,
-): AreasCollectionJsonLd {
-  const base = trimSlash(baseUrl);
-  const url = `${base}/areas`;
-  return {
-    "@context": "https://schema.org",
-    "@graph": [
-      {
-        "@type": "CollectionPage",
-        "@id": `${url}#webpage`,
-        url,
-        name: AREAS_PAGE_TITLE,
-        isPartOf: { "@id": websiteId(baseUrl) },
-        publisher: { "@id": organizationId(baseUrl) },
-        breadcrumb: { "@id": `${url}#breadcrumb` },
-        mainEntity: {
-          "@type": "ItemList",
-          numberOfItems: guides.length,
-          itemListElement: guides.map((g, i) => ({
-            "@type": "ListItem",
-            position: i + 1,
-            url: absolute(baseUrl, areaHref(g)),
-            name: g.name,
-          })),
-        },
-      },
-      {
-        "@type": "BreadcrumbList",
-        "@id": `${url}#breadcrumb`,
-        itemListElement: [
-          { "@type": "ListItem", position: 1, name: settings.name, item: base },
-          { "@type": "ListItem", position: 2, name: AREAS_PAGE_TITLE, item: url },
-        ],
-      },
-    ],
-  };
-}
-
-/**
- * The bare /homes page as a CollectionPage whose ItemList links each listing card (in the order the
- * page shows them), plus its breadcrumbs. Only each listing's URL and the street line its card
- * shows, so a withheld address stays withheld: no prices, statuses, dates or search totals.
- */
-export function homesCollectionJsonLd(
-  listings: readonly HomesListItem[],
-  baseUrl: string,
-  settings: Pick<FirmSettings, "name"> = site,
-): HomesCollectionJsonLd {
-  const base = trimSlash(baseUrl);
-  const url = `${base}/homes`;
-  return {
-    "@context": "https://schema.org",
-    "@graph": [
-      {
-        "@type": "CollectionPage",
-        "@id": `${url}#webpage`,
-        url,
-        name: HOMES_PAGE_HEADING,
-        isPartOf: { "@id": websiteId(baseUrl) },
-        publisher: { "@id": organizationId(baseUrl) },
-        breadcrumb: { "@id": `${url}#breadcrumb` },
-        mainEntity: listingItemList(listings, baseUrl),
-      },
-      {
-        "@type": "BreadcrumbList",
-        "@id": `${url}#breadcrumb`,
-        itemListElement: [
-          { "@type": "ListItem", position: 1, name: settings.name, item: base },
-          { "@type": "ListItem", position: 2, name: HOMES_PAGE_CRUMB, item: url },
-        ],
-      },
-    ],
-  };
-}
-
-/**
- * A facet page (src/config/facets.ts) as a CollectionPage whose ItemList links each listing
- * card, as /homes does, plus its breadcrumbs. Its name has no live count, like its title.
- */
-export function facetJsonLd(
-  facet: Facet,
-  listings: readonly HomesListItem[],
-  baseUrl: string,
-  settings: Pick<FirmSettings, "name"> = site,
-): FacetJsonLd {
-  const base = trimSlash(baseUrl);
-  const url = `${base}${facet.path}`;
-  const { name, crumb } = facetCopy(facet);
-  const guide =
-    facet.kind === "feature" ? corridorAreas.find((a) => a.slug === facet.place) : undefined;
-  const crumbs = [
-    { name: settings.name, item: base },
-    { name: AREAS_PAGE_TITLE, item: `${base}/areas` },
-    ...(guide ? [{ name: guide.name, item: absolute(baseUrl, areaHref(guide)) }] : []),
-    { name: crumb, item: url },
-  ];
+): CollectionJsonLd<Item> {
+  const url = absolute(baseUrl, crumbs[crumbs.length - 1].path);
   return {
     "@context": "https://schema.org",
     "@graph": [
@@ -612,28 +583,148 @@ export function facetJsonLd(
         name,
         isPartOf: { "@id": websiteId(baseUrl) },
         publisher: { "@id": organizationId(baseUrl) },
+        provider: firmRef(baseUrl),
         breadcrumb: { "@id": `${url}#breadcrumb` },
-        mainEntity: listingItemList(listings, baseUrl),
+        mainEntity: { "@type": "ItemList", numberOfItems: items.length, itemListElement: items },
       },
-      {
-        "@type": "BreadcrumbList",
-        "@id": `${url}#breadcrumb`,
-        itemListElement: crumbs.map((c, i) => ({ "@type": "ListItem", position: i + 1, ...c })),
-      },
+      breadcrumbList(baseUrl, crumbs),
     ],
   };
 }
 
-/** The listing cards a page shows, in order: each one's URL and the street line on its card. */
-function listingItemList(listings: readonly HomesListItem[], baseUrl: string) {
+function listItem(page: PageRef, index: number, baseUrl: string): ListItemLink {
   return {
-    "@type": "ItemList" as const,
-    numberOfItems: listings.length,
-    itemListElement: listings.map((l, i) => ({
-      "@type": "ListItem" as const,
-      position: i + 1,
-      url: absolute(baseUrl, `/homes/${l.slug}`),
-      name: formatStreet(l),
-    })),
+    "@type": "ListItem",
+    position: index + 1,
+    url: absolute(baseUrl, page.path),
+    name: page.name,
+  };
+}
+
+/**
+ * The /areas hub as a CollectionPage whose ItemList links each guide (in the order the page shows
+ * them), plus its breadcrumbs. Only each guide's URL and name: no live counts, prices or dates.
+ */
+export function areasCollectionJsonLd(
+  guides: readonly Pick<Area, "slug" | "name">[],
+  baseUrl: string,
+  settings: Pick<FirmSettings, "name"> = site,
+): CollectionJsonLd {
+  return collectionJsonLd(
+    AREAS_PAGE_TITLE,
+    [
+      { name: settings.name, path: "/" },
+      { name: AREAS_PAGE_TITLE, path: "/areas" },
+    ],
+    guides.map((g, i) => listItem({ path: areaHref(g), name: g.name }, i, baseUrl)),
+    baseUrl,
+  );
+}
+
+/**
+ * The bare /homes page as a CollectionPage whose ItemList links the site's landing pages (the
+ * corridor guides and their facet pages: `getLandingPages`), plus its breadcrumbs. Never the
+ * listings it shows: they're statewide and change by the hour, and each has its own page's schema.
+ */
+export function homesCollectionJsonLd(
+  pages: readonly PageRef[],
+  baseUrl: string,
+  settings: Pick<FirmSettings, "name"> = site,
+): CollectionJsonLd {
+  return collectionJsonLd(
+    HOMES_PAGE_HEADING,
+    [
+      { name: settings.name, path: "/" },
+      { name: HOMES_PAGE_CRUMB, path: "/homes" },
+    ],
+    pages.map((p, i) => listItem(p, i, baseUrl)),
+    baseUrl,
+  );
+}
+
+/** A guide's breadcrumb, as `AreaBreadcrumb` shows it. */
+function guideCrumbs(area: Pick<Area, "slug" | "name">): PageRef[] {
+  return [
+    { name: AREAS_PAGE_TITLE, path: "/areas" },
+    { name: area.name, path: areaHref(area) },
+  ];
+}
+
+/**
+ * A facet page (src/config/facets.ts) as a CollectionPage whose ItemList is its listing cards
+ * exactly: the same homes in the same order, each with its link, street line (so a withheld
+ * address stays withheld) and price. Its breadcrumbs are the visible ones, and its name has no
+ * live count, like its title.
+ */
+export function facetJsonLd(
+  facet: Facet,
+  homes: readonly ListedHome[],
+  baseUrl: string,
+): CollectionJsonLd<ListedHomeItem> {
+  const { name, crumb } = facetCopy(facet);
+  const guide =
+    facet.kind === "feature" ? corridorAreas.find((a) => a.slug === facet.place) : undefined;
+  return collectionJsonLd(
+    name,
+    [
+      ...(guide ? guideCrumbs(guide) : [{ name: AREAS_PAGE_TITLE, path: "/areas" }]),
+      { name: crumb, path: facet.path },
+    ],
+    homes.map((h, i): ListedHomeItem => {
+      const link = listItem({ path: `/homes/${h.slug}`, name: formatStreet(h) }, i, baseUrl);
+      return {
+        ...link,
+        item: {
+          "@type": "RealEstateListing",
+          "@id": `${link.url}#listing`,
+          url: link.url,
+          name: link.name,
+          offers: { "@type": "Offer", price: h.listPrice, priceCurrency: "USD" },
+        },
+      };
+    }),
+    baseUrl,
+  );
+}
+
+/**
+ * A guide page as a Place (with its map center, address and county) plus its visible
+ * breadcrumbs. A county guide is an AdministrativeArea in the state, with no town of its own.
+ */
+export function areaJsonLd(
+  area: Area,
+  baseUrl: string,
+  market: { state: string; stateName: string } = site.market,
+) {
+  const url = absolute(baseUrl, areaHref(area));
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": area.wholeCounty ? "AdministrativeArea" : "Place",
+        "@id": `${url}#place`,
+        name: area.name,
+        description: area.description,
+        url,
+        geo: {
+          "@type": "GeoCoordinates",
+          latitude: area.center.lat,
+          longitude: area.center.lng,
+        },
+        address: {
+          "@type": "PostalAddress",
+          ...(area.wholeCounty ? {} : { addressLocality: area.city }),
+          addressRegion: market.state,
+          addressCountry: "US",
+        },
+        containedInPlace: area.wholeCounty
+          ? { "@type": "State", name: market.stateName }
+          : area.counties.map((c) => ({
+              "@type": "AdministrativeArea",
+              name: `${c} County, ${market.stateName}`,
+            })),
+      },
+      breadcrumbList(baseUrl, guideCrumbs(area)),
+    ],
   };
 }

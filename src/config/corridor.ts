@@ -41,6 +41,11 @@ export const UNPROMOTED_TOWNS: string[] = areas
   .filter((a) => a.region === "franklin")
   .map((a) => normalizeAreaName(a.city));
 
+/** Whether text names Royston or Franklin County, however worded ("the Franklin/Hart County line"). */
+export function namesUnpromotedPlace(text: string): boolean {
+  return /\broyston\b|\bfranklin\b[^.]{0,30}\b(county|counties|co)\b/i.test(text);
+}
+
 /**
  * An agent's service areas as their public profile shows them: without Royston and Franklin
  * County, however typed ("Royston, GA", "Franklin Co.").

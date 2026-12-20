@@ -56,6 +56,7 @@ function route(path: string, query: Query = {}) {
 const home = (i: number, over: Partial<ListingCardData> = {}) =>
   ({
     id: `id-${i}`,
+    mlsNumber: `1059900${i}`,
     slug: `${i}-oak-st-gainesville-ga`,
     status: "active",
     transactionType: "sale",
@@ -190,6 +191,16 @@ describe("canonical and robots", () => {
   });
 });
 
+/** The page's one JSON-LD graph. */
+function graphOf(html: string) {
+  const scripts = [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)];
+  expect(scripts).toHaveLength(1);
+  return JSON.parse(scripts[0][1])["@graph"];
+}
+const cardsOf = (html: string) => html.match(/<article[\s\S]*?<\/article>/g) ?? [];
+const positions = (html: string) =>
+  [...html.matchAll(/data-cta-position="([a-z_]+)"/g)].map((m) => m[1]);
+
 describe("the HTML, with no script run", () => {
   it("leads with the H1, the answer, its notes and the call button, then the cards", async () => {
     h.count = 1288;
@@ -198,7 +209,7 @@ describe("the HTML, with no script run", () => {
       ">1,288 No HOA Homes for Sale in Gainesville, GA</h1>",
       "Adams Realty shows 1,288 active homes for sale in Gainesville, GA listed as having no HOA, updated Dec 19, 2026, and you can call ",
       "HOA information comes from the listing as entered in Georgia MLS.",
-      'class="lucide lucide-phone"',
+      'data-cta-position="hero"',
       "showing 3 of 1,288",
       'href="/homes/1-oak-st-gainesville-ga"',
       'href="/homes/2-oak-st-gainesville-ga"',
@@ -254,15 +265,85 @@ describe("the HTML, with no script run", () => {
   it("describes exactly the cards it shows in JSON-LD", async () => {
     h.count = 40;
     const html = await render(GAINESVILLE);
-    const json = /<script type="application\/ld\+json">(.*?)<\/script>/.exec(html)![1];
-    const [page, crumbs] = JSON.parse(json)["@graph"];
+    const [page, crumbs] = graphOf(html);
     const cards = [...new Set(html.match(/href="\/homes\/[^"?]+"/g))].map((m) => m.slice(6, -1));
+    const shown = cardsOf(html).map((card) => ({
+      price: Number(/>\$([\d,]+)</.exec(card)![1].replaceAll(",", "")),
+      street: /data-testid="card-address">([^,<]+),/.exec(card)![1],
+    }));
     expect(page["@type"]).toBe("CollectionPage");
     expect(page.mainEntity.numberOfItems).toBe(3);
     expect(
       page.mainEntity.itemListElement.map((i: { url: string }) => new URL(i.url).pathname),
     ).toEqual(cards);
+    expect(
+      page.mainEntity.itemListElement.map(
+        (i: { name: string; item: { offers: { price: number } } }) => ({
+          price: i.item.offers.price,
+          street: i.name,
+        }),
+      ),
+    ).toEqual(shown);
+    expect(shown).toHaveLength(3);
+    expect(page.provider).toMatchObject({
+      "@type": "RealEstateAgent",
+      telephone: "+1-706-246-0053",
+    });
     expect(crumbs["@type"]).toBe("BreadcrumbList");
     expect(facetAt(new URL(page.url).pathname)).toBeDefined();
+  });
+
+  it.each([GAINESVILLE, JOHNSON])("shows the breadcrumbs its JSON-LD lists on %s", async (path) => {
+    const html = await render(path);
+    const nav = /<nav aria-label="Breadcrumb"[\s\S]*?<\/nav>/.exec(html)![0];
+    const visible = [...nav.matchAll(/>([^<>]+)</g)].map((m) => m[1].trim()).filter(Boolean);
+    const [, crumbs] = graphOf(html);
+    expect(crumbs.itemListElement.map((c: { name: string }) => c.name)).toEqual(visible);
+  });
+});
+
+describe("the calls to action", () => {
+  it.each([GAINESVILLE, JOHNSON])("%s: hero, each card, and the phone's bar", async (path) => {
+    const html = await render(path);
+    const found = positions(html);
+    expect(found.filter((p) => p === "hero")).toHaveLength(1);
+    expect(found.filter((p) => p === "card")).toHaveLength(3);
+    expect(found.at(-1)).toBe("sticky_bar");
+    // Every phone link says where it is, so a tap is counted under the right place.
+    expect(html.match(/<a [^>]*href="tel:/g)).toHaveLength(found.length);
+  });
+
+  it("has no form, and one bar, for phones only, in the tab bar's place", async () => {
+    const html = await render(GAINESVILLE);
+    expect(html).not.toContain("<form");
+    const bars = html.match(/<div data-call-bar[^>]*>/g);
+    expect(bars).toHaveLength(1);
+    expect(bars![0]).toContain('data-bottom-bar="contact"');
+    expect(bars![0]).toContain('data-own-chrome="bottom"');
+    expect(bars![0]).toMatch(/class="fixed [^"]*pb-safe-3[^"]*lg:hidden/);
+  });
+
+  it("names the MLS number on a card, outside the link to the listing", async () => {
+    h.homes = [home(1), home(2, { mlsNumber: null }), home(3, { mlsNumber: " " })];
+    const cards = cardsOf(await render(GAINESVILLE));
+    expect(cards.map((c) => /Call (?:about MLS #\w+|Adams Realty)/.exec(c)?.[0])).toEqual([
+      "Call about MLS #10599001",
+      "Call Adams Realty",
+      "Call Adams Realty",
+    ]);
+    for (const card of cards) {
+      let open = 0;
+      for (const [tag] of card.matchAll(/<a[ >]|<\/a>/g)) {
+        open += tag === "</a>" ? -1 : 1;
+        expect(open).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
+  it("offers no call about a home that is no longer available", async () => {
+    h.homes = [home(1, { removedAt: new Date("2026-12-01T00:00:00Z") })];
+    const [card] = cardsOf(await render(GAINESVILLE));
+    expect(card).toContain("No longer available");
+    expect(card).not.toContain("tel:");
   });
 });

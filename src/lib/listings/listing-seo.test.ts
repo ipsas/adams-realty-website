@@ -327,7 +327,13 @@ describe("listingJsonLd", () => {
       name: "48 Lanier View Dr, Gainesville, GA 30501",
       url,
       isPartOf: { "@id": "https://adamsrealtyga.com/#website" },
-      publisher: { "@id": "https://adamsrealtyga.com/#organization" },
+      publisher: { "@id": "https://adamsrealtyga.com/#real-estate-agent" },
+      provider: {
+        "@type": "RealEstateAgent",
+        "@id": "https://adamsrealtyga.com/#real-estate-agent",
+        name: "Adams Realty",
+        telephone: "+1-706-246-0053",
+      },
       breadcrumb: { "@id": `${url}#breadcrumb` },
       datePosted: "2026-11-02",
       description: "Brick ranch near the lake.",
@@ -420,7 +426,7 @@ describe("listingJsonLd", () => {
         expect(json.url).toBe(canonical);
         expect(json.offers.url).toBe(canonical);
         expect(json.isPartOf["@id"]).toBe(`${base}/#website`);
-        expect(json.publisher["@id"]).toBe(`${base}/#organization`);
+        expect(json.publisher["@id"]).toBe(`${base}/#real-estate-agent`);
       }
     },
   );
@@ -429,5 +435,22 @@ describe("listingJsonLd", () => {
     for (const l of [house, land, hidden]) {
       expect(JSON.stringify(emitted(l))).not.toMatch(/"(offeredBy|seller)"/);
     }
+  });
+
+  it("drops a description that names Royston or Franklin County", () => {
+    for (const description of [
+      "Twenty minutes from Royston on a quiet road.",
+      "Close to ROYSTON schools.",
+      "On the Franklin County line.",
+      "On the Franklin/Hart County line.",
+      "Acreage in Franklin and Hart counties.",
+    ]) {
+      const json = emitted({ ...house, description });
+      expect(json, description).not.toHaveProperty("description");
+      expect(JSON.stringify(json)).not.toMatch(/royston|franklin/i);
+    }
+    expect(emitted({ ...house, description: "Near Franklin Street." }).description).toBe(
+      "Near Franklin Street.",
+    );
   });
 });

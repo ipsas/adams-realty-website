@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { areas } from "@/config/areas";
 import { corridorAreas, CORRIDOR_SLUGS, isCorridorSlug } from "@/config/corridor";
-import { facetAt } from "@/config/facets";
+import { facetAt, facets } from "@/config/facets";
 import { site } from "@/config/site";
 import { emptyStats, groupByRegion } from "@/lib/areas/stats";
+import { landingPages } from "@/lib/facets/pages";
 import { searchHeading } from "@/lib/search/heading";
 import { DEFAULT_CRITERIA, listingNoun } from "@/lib/search/params";
 import {
@@ -13,8 +14,11 @@ import {
   agentId,
   agentJsonLd,
   agentsCollectionJsonLd,
+  areaJsonLd,
   areasCollectionJsonLd,
+  breadcrumbJsonLd,
   facetJsonLd,
+  firmRef,
   HOMES_PAGE_CRUMB,
   HOMES_PAGE_HEADING,
   homesCollectionJsonLd,
@@ -51,7 +55,7 @@ describe("organizationJsonLd", () => {
     expect(json["@type"]).toBe("RealEstateAgent");
     expect(json.name).toBe(site.name);
     expect(json.legalName).toBe(site.legalName);
-    expect(json.url).toBe(`${base}/`);
+    expect(json.url).toBe(base);
     expect(json.telephone).toBe("+1-706-246-0053");
     expect(json.email).toBe(site.email);
   });
@@ -63,9 +67,9 @@ describe("organizationJsonLd", () => {
 
   it("has a stable @id without a double slash", () => {
     expect(json["@id"]).toBe(organizationId(base));
-    expect(json["@id"]).toBe(`${base}/#organization`);
+    expect(json["@id"]).toBe(`${base}/#real-estate-agent`);
     expect(organizationJsonLd(base)["@id"]).toBe(json["@id"]);
-    expect(organizationJsonLd(`${base}/`)["@id"]).toBe(`${base}/#organization`);
+    expect(organizationJsonLd(`${base}/`)["@id"]).toBe(`${base}/#real-estate-agent`);
   });
 
   it("emits office hours parsed from site.hours", () => {
@@ -104,45 +108,27 @@ describe("organizationJsonLd", () => {
     expect("identifier" in none).toBe(false);
   });
 
-  it("omits areaServed when the firm has no counties", () => {
-    const none = organizationJsonLd(base, { ...site, market: { ...site.market, counties: [] } });
-    expect("areaServed" in none).toBe(false);
-  });
-
-  const corridor = [
-    "Gainesville, Georgia",
-    "Oakwood, Georgia",
-    "Flowery Branch, Georgia",
-    "Buford, Georgia",
-    "Dacula, Georgia",
-    "Braselton, Georgia",
-    "Sugar Hill, Georgia",
-    "Hoschton, Georgia",
-  ];
-
-  it("lists Hall County, then the corridor cities, and no other county", () => {
+  it("serves the eight towns and lake as cities, then Hall County, each in Georgia", () => {
+    const containedInPlace = { "@type": "State", name: "Georgia" };
     expect(json.areaServed).toEqual([
-      { "@type": "AdministrativeArea", name: "Hall County, Georgia" },
-      ...corridor.map((name) => ({ "@type": "City", name })),
+      ...[
+        "Gainesville",
+        "Flowery Branch",
+        "Oakwood",
+        "Buford",
+        "Sugar Hill",
+        "Braselton",
+        "Dacula",
+        "Lake Lanier",
+      ].map((name) => ({ "@type": "City", name, containedInPlace })),
+      { "@type": "AdministrativeArea", name: "Hall County", containedInPlace },
     ]);
   });
 
-  it("serves exactly the corridor's counties and towns (src/config/corridor.ts)", () => {
-    const places = corridorAreas.flatMap((a) =>
-      a.wholeCounty ? [a.name] : a.name === a.city ? [a.city, ...(a.cities ?? [])] : [],
+  it("serves exactly the corridor (src/config/corridor.ts)", () => {
+    expect(json.areaServed.map((a) => a.name).sort()).toEqual(
+      corridorAreas.map((a) => a.name).sort(),
     );
-    expect(json.areaServed?.map((a) => a.name).sort()).toEqual(
-      places.map((name) => `${name}, Georgia`).sort(),
-    );
-  });
-
-  it("puts Hall County first wherever it is listed, and leaves it out when it isn't", () => {
-    const names = (counties: string[]) =>
-      organizationJsonLd(base, { ...site, market: { ...site.market, counties } }).areaServed?.map(
-        (a) => a.name,
-      );
-    expect(names(["Franklin", "Hall", "Hart"])).toEqual(["Hall County, Georgia", ...corridor]);
-    expect(names(["Franklin", "Hart"])).toEqual(corridor);
   });
 
   it("references the broker's agent Person as the employee", () => {
@@ -176,8 +162,8 @@ describe("organizationJsonLd", () => {
       "employee",
     ]);
     expect(prod).toMatchObject({
-      "@id": "https://adamsrealtyga.com/#organization",
-      url: "https://adamsrealtyga.com/",
+      "@id": "https://adamsrealtyga.com/#real-estate-agent",
+      url: "https://adamsrealtyga.com",
       logo: "https://adamsrealtyga.com/icon.svg",
       image: "https://adamsrealtyga.com/images/og-default.jpg",
       telephone: "+1-706-246-0053",
@@ -197,7 +183,6 @@ describe("organizationJsonLd", () => {
       ...site,
       hours: null,
       brokerLicense: null,
-      market: { ...site.market, counties: [] },
     });
     expect(JSON.parse(JSON.stringify(sparse))).toEqual(sparse);
     expect(Object.values(sparse)).not.toContain(undefined);
@@ -210,7 +195,7 @@ describe("organizationJsonLd", () => {
   });
 
   it("is identical across pages", () => {
-    // `/`, `/about` and `/contact` render the same component, which takes no per-page input.
+    // The root layout renders it for every page, with no per-page input.
     expect(serializeJsonLd(organizationJsonLd(base))).toBe(
       serializeJsonLd(organizationJsonLd(base)),
     );
@@ -223,12 +208,12 @@ describe("business and WebSite nodes (BR-A1)", () => {
   const website = websiteJsonLd(prodBase);
 
   it("gives the business node its brand names and phone", () => {
-    expect(business["@id"]).toBe("https://adamsrealtyga.com/#organization");
+    expect(business["@id"]).toBe("https://adamsrealtyga.com/#real-estate-agent");
     expect(business.alternateName).toEqual(["Adams Realty, Inc."]);
     expect(business.alternateName[0]).toBe(business.legalName);
     expect(business.name).toBe("Adams Realty");
     expect(business.legalName).toBe("Adams Realty, Inc.");
-    expect(business.url).toBe("https://adamsrealtyga.com/");
+    expect(business.url).toBe("https://adamsrealtyga.com");
     expect(business.telephone).toBe("+1-706-246-0053");
     expect("sameAs" in business).toBe(false);
   });
@@ -241,7 +226,7 @@ describe("business and WebSite nodes (BR-A1)", () => {
       name: "Adams Realty",
       alternateName: ["Adams Realty, Inc."],
       url: "https://adamsrealtyga.com/",
-      publisher: { "@id": "https://adamsrealtyga.com/#organization" },
+      publisher: { "@id": "https://adamsrealtyga.com/#real-estate-agent" },
     });
     expect(Object.keys(website)).toEqual([
       "@context",
@@ -283,7 +268,7 @@ describe("business and WebSite nodes (BR-A1)", () => {
       },
       prodBase,
     );
-    expect(person.worksFor["@id"]).toBe("https://adamsrealtyga.com/#organization");
+    expect(person.worksFor["@id"]).toBe("https://adamsrealtyga.com/#real-estate-agent");
     expect(person.worksFor["@id"]).toBe(business["@id"]);
   });
 
@@ -296,7 +281,7 @@ describe("business and WebSite nodes (BR-A1)", () => {
 
   it("gives the same ids for a trailing-slash base", () => {
     const slashed = `${prodBase}/`;
-    expect(organizationJsonLd(slashed)["@id"]).toBe("https://adamsrealtyga.com/#organization");
+    expect(organizationJsonLd(slashed)["@id"]).toBe("https://adamsrealtyga.com/#real-estate-agent");
     expect(websiteId(slashed)).toBe("https://adamsrealtyga.com/#website");
     expect(websiteJsonLd(slashed)).toEqual(website);
   });
@@ -318,7 +303,8 @@ describe("agentsCollectionJsonLd", () => {
     expect(page.name).toBe(AGENTS_PAGE_TITLE);
     expect(page.name).toBe("Our agents");
     expect(page.about).toEqual({ "@id": organizationId(base) });
-    expect(page.publisher).toEqual({ "@id": `${base}/#organization` });
+    expect(page.publisher).toEqual({ "@id": `${base}/#real-estate-agent` });
+    expect(page.provider).toEqual(firmRef(base));
     expect(page.isPartOf).toEqual({ "@id": websiteId(base) });
     expect(page.breadcrumb).toEqual({ "@id": `${base}/agents#breadcrumb` });
     expect(page.breadcrumb["@id"]).toBe(crumbs["@id"]);
@@ -365,7 +351,7 @@ describe("agentsCollectionJsonLd", () => {
     const out = serializeJsonLd(json);
     expect(out).not.toContain("sameAs");
     expect(out).not.toContain('"Person"');
-    expect(out).not.toContain("RealEstateAgent");
+    expect(out.match(/"RealEstateAgent"/g)).toHaveLength(1); // the provider's reference
     const ids = json["@graph"].map((n) => n["@id"]);
     expect(new Set(ids).size).toBe(ids.length);
     expect(JSON.parse(out)).toEqual(json);
@@ -385,14 +371,58 @@ describe("agentsCollectionJsonLd", () => {
   });
 });
 
-describe("facetJsonLd", () => {
-  const listings = [
-    { slug: "1-oak-st", addressLine1: "1 Oak St", unitNumber: null, hideAddress: false },
-    { slug: "withheld", addressLine1: "2 Elm St", unitNumber: null, hideAddress: true },
-  ];
-  const graph = (path: string) => facetJsonLd(facetAt(path)!, listings, base)["@graph"];
+describe("firmRef", () => {
+  it("points at the sitewide node, with the name and phone it has there", () => {
+    const firm = organizationJsonLd(base);
+    expect(firmRef(base)).toEqual({
+      "@type": "RealEstateAgent",
+      "@id": `${base}/#real-estate-agent`,
+      name: "Adams Realty",
+      telephone: "+1-706-246-0053",
+    });
+    expect(firm).toMatchObject(firmRef(base));
+    expect(firmRef(`${base}/`)).toEqual(firmRef(base));
+  });
+});
 
-  it("is a CollectionPage of the firm's site listing the cards, as /homes is", () => {
+describe("breadcrumbJsonLd", () => {
+  it("starts at the home page and ends at the page itself", () => {
+    const crumbs = [
+      { name: "Our agents", path: "/agents" },
+      { name: "Andrea Anderegg", path: "/agents/andrea-anderegg" },
+    ];
+    const json = breadcrumbJsonLd(crumbs, base);
+    const url = `${base}/agents/andrea-anderegg`;
+    expect(json).toEqual({
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      "@id": `${url}#breadcrumb`,
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: site.name, item: base },
+        { "@type": "ListItem", position: 2, name: "Our agents", item: `${base}/agents` },
+        { "@type": "ListItem", position: 3, name: "Andrea Anderegg", item: url },
+      ],
+    });
+    expect(breadcrumbJsonLd(crumbs, `${base}/`)).toEqual(json);
+  });
+});
+
+describe("facetJsonLd", () => {
+  const card = (slug: string, addressLine1: string, listPrice: number) => ({
+    slug,
+    addressLine1,
+    listPrice,
+    unitNumber: null as string | null,
+    hideAddress: false,
+  });
+  const cards = [
+    card("1-oak-st", "1 Oak St", 500_000),
+    { ...card("withheld", "2 Elm St", 425_000), unitNumber: "12", hideAddress: true },
+    { ...card("9-main-st-4b", "9 Main St", 310_500), unitNumber: "4B" },
+  ];
+  const graph = (path: string) => facetJsonLd(facetAt(path)!, cards, base)["@graph"];
+
+  it("is a CollectionPage of the firm's site, provided by the firm", () => {
     const [page] = graph("/areas/buford/no-hoa");
     const url = `${base}/areas/buford/no-hoa`;
     expect(page).toEqual({
@@ -402,30 +432,96 @@ describe("facetJsonLd", () => {
       name: "No HOA Homes for Sale in Buford, GA",
       isPartOf: { "@id": websiteId(base) },
       publisher: { "@id": organizationId(base) },
+      provider: {
+        "@type": "RealEstateAgent",
+        "@id": organizationId(base),
+        name: "Adams Realty",
+        telephone: "+1-706-246-0053",
+      },
       breadcrumb: { "@id": `${url}#breadcrumb` },
-      mainEntity: homesCollectionJsonLd(listings, base)["@graph"][0].mainEntity,
+      mainEntity: expect.objectContaining({ "@type": "ItemList", numberOfItems: 3 }),
     });
-    expect(page.mainEntity.itemListElement.map((i) => i.url)).toEqual([
-      `${base}/homes/1-oak-st`,
-      `${base}/homes/withheld`,
+  });
+
+  it("lists the cards exactly: same homes, order, links, street lines and prices", () => {
+    const item = (position: number, slug: string, name: string, price: number) => {
+      const url = `${base}/homes/${slug}`;
+      return {
+        "@type": "ListItem",
+        position,
+        url,
+        name,
+        item: {
+          "@type": "RealEstateListing",
+          "@id": `${url}#listing`,
+          url,
+          name,
+          offers: { "@type": "Offer", price, priceCurrency: "USD" },
+        },
+      };
+    };
+    const [page] = graph("/schools/buford-high-school");
+    expect(page.mainEntity.itemListElement).toEqual([
+      item(1, "1-oak-st", "1 Oak St", 500_000),
+      item(2, "withheld", "Address withheld by seller", 425_000),
+      item(3, "9-main-st-4b", "9 Main St #4B", 310_500),
     ]);
-    expect(serializeJsonLd(page)).not.toContain("2 Elm St");
+  });
+
+  it("never names a withheld address, its unit included, or who sells a home", () => {
+    const out = serializeJsonLd(graph("/areas/buford/no-hoa"));
+    expect(out).not.toMatch(/Elm St|#12/);
+    expect(out).not.toMatch(/offeredBy|"seller"/);
   });
 
   it("puts a feature under its guide, and a school under the area guides", () => {
     const crumbs = (path: string) =>
       graph(path)[1].itemListElement.map((c) => [c.position, c.name, c.item]);
     expect(crumbs("/areas/hall-county/10-acres-plus")).toEqual([
-      [1, site.name, base],
-      [2, "Area guides", `${base}/areas`],
-      [3, "Hall County", `${base}/areas/hall-county`],
-      [4, "Homes on 10+ acres", `${base}/areas/hall-county/10-acres-plus`],
+      [1, "Area guides", `${base}/areas`],
+      [2, "Hall County", `${base}/areas/hall-county`],
+      [3, "Homes on 10+ acres", `${base}/areas/hall-county/10-acres-plus`],
     ]);
     expect(crumbs("/schools/buford-high-school")).toEqual([
-      [1, site.name, base],
-      [2, "Area guides", `${base}/areas`],
-      [3, "Buford High School", `${base}/schools/buford-high-school`],
+      [1, "Area guides", `${base}/areas`],
+      [2, "Buford High School", `${base}/schools/buford-high-school`],
     ]);
+  });
+});
+
+describe("areaJsonLd", () => {
+  const guide = (slug: string) =>
+    areaJsonLd(
+      areas.find((a) => a.slug === slug)!,
+      base,
+    );
+
+  it("is the town as a Place in its counties, and the breadcrumbs the page shows", () => {
+    const [place, crumbs] = guide("buford")["@graph"];
+    expect(place).toMatchObject({
+      "@type": "Place",
+      "@id": `${base}/areas/buford#place`,
+      name: "Buford",
+      address: { addressLocality: "Buford", addressRegion: "GA", addressCountry: "US" },
+    });
+    expect(place).not.toHaveProperty("telephone");
+    expect(crumbs).toEqual({
+      "@type": "BreadcrumbList",
+      "@id": `${base}/areas/buford#breadcrumb`,
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Area guides", item: `${base}/areas` },
+        { "@type": "ListItem", position: 2, name: "Buford", item: `${base}/areas/buford` },
+      ],
+    });
+  });
+
+  it("is an AdministrativeArea of the state for a county guide, with no town", () => {
+    const [place] = guide("hall-county")["@graph"];
+    expect(place).toMatchObject({
+      "@type": "AdministrativeArea",
+      containedInPlace: { "@type": "State", name: "Georgia" },
+    });
+    expect(serializeJsonLd(place)).not.toContain("addressLocality");
   });
 });
 
@@ -479,7 +575,7 @@ describe("agentJsonLd", () => {
     expect(json.url).toBe(`${base}/agents/andrea-anderegg`);
     expect(json.name).toBe("Andrea Anderegg");
     expect(json.jobTitle).toBe("Broker");
-    expect(json.telephone).toBe("+18505723287");
+    expect(json.telephone).toBe("+1-850-572-3287");
     expect(json.email).toBe(andrea.email);
     expect(json.image).toBe(`${base}/team/andrea-anderegg.webp`);
     expect(json.worksFor).toEqual({
@@ -504,7 +600,29 @@ describe("agentJsonLd", () => {
   });
 
   it("emits the office phone for agents who take calls at the office", () => {
-    expect(agentJsonLd({ ...andrea, phone: site.phone }, base).telephone).toBe("+17062460053");
+    expect(agentJsonLd({ ...andrea, phone: site.phone }, base).telephone).toBe("+1-706-246-0053");
+  });
+});
+
+describe("an agent's license", () => {
+  const agent: AgentProfile = {
+    slug: "a",
+    name: "A",
+    title: null,
+    phone: null,
+    email: "a@x.com",
+    photoUrl: null,
+  };
+
+  it("is a credential only when the agent has one, as on their page", () => {
+    expect(agentJsonLd({ ...agent, licenseNumber: "123456" }, base).hasCredential).toEqual({
+      "@type": "EducationalOccupationalCredential",
+      credentialCategory: "license",
+      identifier: "123456",
+    });
+    for (const licenseNumber of [null, undefined, ""]) {
+      expect("hasCredential" in agentJsonLd({ ...agent, licenseNumber }, base)).toBe(false);
+    }
   });
 });
 
@@ -622,6 +740,7 @@ describe("areasCollectionJsonLd (C11-A2)", () => {
     expect(page.name).toBe("Area guides");
     expect(page.isPartOf).toEqual({ "@id": websiteId(base) });
     expect(page.publisher).toEqual({ "@id": organizationId(base) });
+    expect(page.provider).toEqual(firmRef(base));
     expect(page.breadcrumb).toEqual({ "@id": `${url}#breadcrumb` });
     expect(page.breadcrumb["@id"]).toBe(crumbs["@id"]);
   });
@@ -706,26 +825,15 @@ describe("areasCollectionJsonLd (C11-A2)", () => {
   });
 });
 
-describe("homesCollectionJsonLd (S-1)", () => {
-  const home = (slug: string, addressLine1: string) => ({
-    slug,
-    addressLine1,
-    unitNumber: null as string | null,
-    hideAddress: false,
-  });
-  const listings = [
-    home("412-sycamore-ln-royston-ga-30662-17c6dgn", "412 Sycamore Ln"),
-    { ...home("9-main-st-4b-gainesville-ga-30501-2ab4cde", "9 Main St"), unitNumber: "4B" },
-    { ...home("home-in-hartwell-ga-30643-3fg5hjk", "77 Secret Cove Rd"), hideAddress: true },
-    home("1-adams-way-buford-ga-30518-4lm6npq", "1 Adams Way"),
-  ];
-  const json = homesCollectionJsonLd(listings, base);
+describe("homesCollectionJsonLd", () => {
+  // What the bare /homes page passes: the guides, then the facet pages.
+  const pages = landingPages(facets.map((facet) => ({ facet })));
+  const json = homesCollectionJsonLd(pages, base);
   const [page, crumbs] = json["@graph"];
-  const url = `${base}/homes`;
 
   it("matches the production output, in key order", () => {
     const prod = "https://adamsrealtyga.com";
-    expect(serializeJsonLd(homesCollectionJsonLd(listings.slice(0, 2), prod))).toBe(
+    expect(serializeJsonLd(homesCollectionJsonLd(pages.slice(0, 1), prod))).toBe(
       JSON.stringify({
         "@context": "https://schema.org",
         "@graph": [
@@ -735,23 +843,23 @@ describe("homesCollectionJsonLd (S-1)", () => {
             url: "https://adamsrealtyga.com/homes",
             name: "Homes for sale in Georgia",
             isPartOf: { "@id": "https://adamsrealtyga.com/#website" },
-            publisher: { "@id": "https://adamsrealtyga.com/#organization" },
+            publisher: { "@id": "https://adamsrealtyga.com/#real-estate-agent" },
+            provider: {
+              "@type": "RealEstateAgent",
+              "@id": "https://adamsrealtyga.com/#real-estate-agent",
+              name: "Adams Realty",
+              telephone: "+1-706-246-0053",
+            },
             breadcrumb: { "@id": "https://adamsrealtyga.com/homes#breadcrumb" },
             mainEntity: {
               "@type": "ItemList",
-              numberOfItems: 2,
+              numberOfItems: 1,
               itemListElement: [
                 {
                   "@type": "ListItem",
                   position: 1,
-                  url: "https://adamsrealtyga.com/homes/412-sycamore-ln-royston-ga-30662-17c6dgn",
-                  name: "412 Sycamore Ln",
-                },
-                {
-                  "@type": "ListItem",
-                  position: 2,
-                  url: "https://adamsrealtyga.com/homes/9-main-st-4b-gainesville-ga-30501-2ab4cde",
-                  name: "9 Main St #4B",
+                  url: "https://adamsrealtyga.com/areas/gainesville",
+                  name: "Gainesville",
                 },
               ],
             },
@@ -779,94 +887,24 @@ describe("homesCollectionJsonLd (S-1)", () => {
     );
   });
 
-  it("emits one graph with the CollectionPage and its breadcrumbs", () => {
-    expect(json["@context"]).toBe("https://schema.org");
-    expect(json["@graph"].map((n) => n["@type"])).toEqual(["CollectionPage", "BreadcrumbList"]);
-  });
-
-  it("gives the page its @ids and points at the firm and website", () => {
-    expect(page["@id"]).toBe(`${url}#webpage`);
-    expect(page.url).toBe(url);
-    expect(page.name).toBe("Homes for sale in Georgia");
-    expect(page.isPartOf).toEqual({ "@id": websiteId(base) });
-    expect(page.publisher).toEqual({ "@id": organizationId(base) });
-    expect(page.breadcrumb).toEqual({ "@id": `${url}#breadcrumb` });
-    expect(page.breadcrumb["@id"]).toBe(crumbs["@id"]);
-  });
-
   it("uses the bare page's own heading, and the phrase it starts with as the breadcrumb", () => {
     expect(HOMES_PAGE_HEADING).toBe(searchHeading(DEFAULT_CRITERIA));
     expect(HOMES_PAGE_CRUMB).toBe(listingNoun(DEFAULT_CRITERIA));
+    expect(page.name).toBe(HOMES_PAGE_HEADING);
+    expect(crumbs.itemListElement.map((c) => c.name)).toEqual([site.name, HOMES_PAGE_CRUMB]);
   });
 
-  it("lists each card's absolute URL and street line, in input order, numbered from 1", () => {
-    expect(page.mainEntity["@type"]).toBe("ItemList");
-    expect(page.mainEntity.numberOfItems).toBe(listings.length);
-    expect(page.mainEntity.itemListElement).toEqual([
-      {
-        "@type": "ListItem",
-        position: 1,
-        url: `${url}/412-sycamore-ln-royston-ga-30662-17c6dgn`,
-        name: "412 Sycamore Ln",
-      },
-      {
-        "@type": "ListItem",
-        position: 2,
-        url: `${url}/9-main-st-4b-gainesville-ga-30501-2ab4cde`,
-        name: "9 Main St #4B",
-      },
-      {
-        "@type": "ListItem",
-        position: 3,
-        url: `${url}/home-in-hartwell-ga-30643-3fg5hjk`,
-        name: "Address withheld by seller",
-      },
-      {
-        "@type": "ListItem",
-        position: 4,
-        url: `${url}/1-adams-way-buford-ga-30518-4lm6npq`,
-        name: "1 Adams Way",
-      },
+  it("lists the nine guides and 59 facet pages, numbered from 1, and no listing", () => {
+    const items = page.mainEntity.itemListElement;
+    expect(page.mainEntity.numberOfItems).toBe(68);
+    expect(items.map((i) => i.position)).toEqual(Array.from({ length: 68 }, (_, i) => i + 1));
+    expect(items.map((i) => i.url)).toEqual([
+      ...corridorAreas.map((a) => `${base}/areas/${a.slug}`),
+      ...facets.map((f) => `${base}${f.path}`),
     ]);
-  });
-
-  it("follows the cards' order rather than sorting", () => {
-    const reversed = homesCollectionJsonLd([...listings].reverse(), base)["@graph"][0].mainEntity;
-    expect(reversed.itemListElement.map((i) => i.position)).toEqual([1, 2, 3, 4]);
-    expect(reversed.itemListElement.map((i) => i.url)).toEqual(
-      [...listings].reverse().map((l) => `${url}/${l.slug}`),
-    );
-  });
-
-  it("never names a withheld address, its unit included", () => {
-    const hidden = { ...listings[2], unitNumber: "12" };
-    const out = serializeJsonLd(homesCollectionJsonLd([hidden], base));
-    expect(out).toContain("Address withheld by seller");
-    expect(out).not.toMatch(/Secret Cove|77 |#12/);
-  });
-
-  it("carries nothing else of the cards: no price, status, date or office", () => {
-    const cards = listings.map((l) => ({
-      ...l,
-      listPrice: 350000,
-      status: "active",
-      listDate: "2026-11-02",
-      listOfficeName: "Some Other Realty",
-    }));
-    const out = homesCollectionJsonLd(cards, base);
-    expect(out).toEqual(json);
-    expect(serializeJsonLd(out)).not.toMatch(/350000|active|2026-11-02|Some Other Realty/);
-  });
-
-  it("has a two-step breadcrumb from the home page, like /areas", () => {
-    expect(crumbs).toEqual({
-      "@type": "BreadcrumbList",
-      "@id": `${url}#breadcrumb`,
-      itemListElement: [
-        { "@type": "ListItem", position: 1, name: site.name, item: base },
-        { "@type": "ListItem", position: 2, name: "Homes for sale", item: url },
-      ],
-    });
+    expect(items.every((i) => i.name)).toBe(true);
+    const out = serializeJsonLd(json);
+    expect(out).not.toMatch(/\/homes\/|RealEstateListing|"offers"|"price"/);
   });
 
   it("has no sameAs and no duplicate @ids, and round-trips", () => {
@@ -877,15 +915,46 @@ describe("homesCollectionJsonLd (S-1)", () => {
     expect(JSON.parse(out)).toEqual(json);
   });
 
-  it("handles a page with no cards (a search that timed out)", () => {
-    expect(homesCollectionJsonLd([], base)["@graph"][0].mainEntity).toEqual({
-      "@type": "ItemList",
-      numberOfItems: 0,
-      itemListElement: [],
-    });
+  it("gives the same output for a trailing-slash base", () => {
+    expect(homesCollectionJsonLd(pages, `${base}/`)).toEqual(json);
+  });
+});
+
+describe("every indexed page's schema", () => {
+  const card = {
+    slug: "1-oak-st-buford-ga-30518-4lm6npq",
+    addressLine1: "1 Oak St",
+    unitNumber: null,
+    hideAddress: false,
+    listPrice: 500_000,
+  };
+  const guides = corridorAreas.map((a) => areas.find((x) => x.slug === a.slug)!);
+  const nodes: [string, unknown][] = [
+    ["organization", organizationJsonLd(base)],
+    ["website", websiteJsonLd(base)],
+    ["sell", sellPageJsonLd(base)],
+    ["agents", agentsCollectionJsonLd([{ slug: site.broker.slug }], base)],
+    ["areas", areasCollectionJsonLd(guides, base)],
+    ["homes", homesCollectionJsonLd(landingPages(facets.map((facet) => ({ facet }))), base)],
+    ["contact", breadcrumbJsonLd([{ name: "Contact", path: "/contact" }], base)],
+    ...guides.map((g): [string, unknown] => [`guide ${g.slug}`, areaJsonLd(g, base)]),
+    ...facets.map((f): [string, unknown] => [f.path, facetJsonLd(f, [card], base)]),
+  ];
+
+  it.each(nodes)("%s never names Royston or Franklin County", (_name, json) => {
+    expect(serializeJsonLd(json)).not.toMatch(/royston|franklin|30662|mill st/i);
   });
 
-  it("gives the same output for a trailing-slash base", () => {
-    expect(homesCollectionJsonLd(listings, `${base}/`)).toEqual(json);
+  it.each(nodes)("%s gives the firm no address, and one phone", (_name, json) => {
+    const firms: Record<string, unknown>[] = [];
+    JSON.stringify(json, (_key, value) => {
+      if (value?.["@type"] === "RealEstateAgent") firms.push(value);
+      return value;
+    });
+    for (const firm of firms) {
+      expect(firm["@id"]).toBe(`${base}/#real-estate-agent`);
+      expect(firm).not.toHaveProperty("address");
+      expect(firm.telephone).toBe("+1-706-246-0053");
+    }
   });
 });

@@ -5,6 +5,7 @@ import { HomesCollectionJsonLd } from "@/components/seo/json-ld";
 import { site } from "@/config/site";
 import { db } from "@/db";
 import { getSession } from "@/lib/auth/session";
+import { getLandingPages } from "@/lib/facets/pages";
 import { mlsDisclaimer } from "@/lib/mls-copyright";
 import { gamlsLastSyncedAt } from "@/lib/mls/last-updated";
 import { pageOpenGraph } from "@/lib/og";
@@ -74,12 +75,15 @@ export default async function SearchPage(props: PageProps<"/homes">) {
   const scope = await resolveScope(db, criteria);
   // Shared by this request's searches: after a timeout, none starts another query.
   const run = searchRun();
-  const [results, pins, session, lastSynced, bedOnMainUpdating] = await Promise.all([
+  // Only on the indexed page: a filtered, sorted or paged search is noindex.
+  const bare = serializeCriteria(criteria).size === 0;
+  const [results, pins, session, lastSynced, bedOnMainUpdating, pages] = await Promise.all([
     searchListings(criteria, scope, run),
     searchMapPins(criteria, scope, run),
     getSession(),
     gamlsLastSyncedAt(db),
     bedroomOnMainDataUpdating(),
+    bare ? getLandingPages() : null,
   ]);
   // Any timeout (the pins' too): the page says so instead of showing counts or "no homes".
   const incomplete = results.incomplete || run.timedOut;
@@ -92,8 +96,7 @@ export default async function SearchPage(props: PageProps<"/homes">) {
 
   return (
     <>
-      {/* Only on the indexed page: a filtered, sorted or paged search is noindex. */}
-      {serializeCriteria(criteria).size === 0 && <HomesCollectionJsonLd listings={results.items} />}
+      {pages && <HomesCollectionJsonLd pages={pages} />}
       <SearchView
         criteria={criteria}
         heading={searchHeading(criteria, scope)}

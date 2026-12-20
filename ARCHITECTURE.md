@@ -511,10 +511,23 @@ contact, agent, listing report, valuation, sign-up, saved searches):
     `e2e/photos-suite.ts` holds the byte budgets.
 - **SEO:**
   - Metadata per page.
-  - `RealEstateListing` JSON-LD on property pages.
-  - `RealEstateAgent` JSON-LD for the firm on `/`, `/about` and `/contact`, and `Person` on
-    `/agents/[slug]` (`src/lib/json-ld.ts`; only facts from `site.ts` and the agents table).
-    `openingHoursSpecification` is parsed from `site.hours` (`parseOfficeHours`), so the two never drift.
+  - **JSON-LD** (`src/lib/json-ld.ts`, rendered by `src/components/seo/json-ld.tsx`; only facts
+    from `site.ts`, the corridor and the agents table). The root layout renders the one
+    `RealEstateAgent` node (`/#real-estate-agent`) on every page with the site header. Every other
+    node points at its `@id`; a page's `provider` is `firmRef`, which adds the name and office
+    phone. It has no postal address, and no schema names Royston or Franklin County: a listing
+    there or on a road named for one (`isUnpromotedListing`) and a guide outside the corridor
+    render none of their own.
+    - `openingHoursSpecification` is parsed from `site.hours` (`parseOfficeHours`), so the two
+      never drift. `sameAs` is left out until `site.social` holds a real profile.
+    - `Person` on `/agents/[slug]`, with `hasCredential` only when the agent's license number is
+      set (their page then shows it).
+    - `RealEstateListing` on property pages (`src/lib/listings/listing-seo.ts`). The firm is its
+      `publisher` and `provider`, never `offeredBy` or `seller`.
+    - A facet page's `ItemList` is its cards: same homes, order, links and prices. `/homes` lists
+      the landing pages instead (`getLandingPages`: the nine guides, then the facet pages indexable
+      right now), never listings.
+    - `BreadcrumbList` on every indexable page but the home page.
   - **What's indexed:** the firm's pages, `/homes`, agents, the corridor's guides, their facet
     pages with enough homes, and live corridor listings (`src/lib/listings/indexing.ts`; `LISTINGS_INDEXING=none` switches
     listings off). See "Coverage and the firm's area" → the corridor.
@@ -535,6 +548,11 @@ contact, agent, listing report, valuation, sign-up, saved searches):
     repriced, changed status or left the site. It never throws into the sync. The facet
     pages' refresh calls `pingCountChanges`. `npm run indexnow:bulk` sends the whole sitemap: a dry
     run unless given `--live`.
+  - **Crawler report** (`npm run seo:crawlers -- access.log`, or the log on stdin; `--format json`):
+    hits by crawler, class of page and status, and the crawler requests we refused (403, 429).
+    It reads Vercel's JSON logs and the Common and Combined formats, and keeps no IP address or
+    query string (`src/lib/seo/crawler-log-parser.ts`). It goes by the user agent alone, which
+    anyone can fake. The Common format has no user agent, so it finds no crawlers there.
   - Canonical URLs for searches.
   - `noindex` on map-bounded and paginated search variants.
   - **Demo-data mode** (`src/lib/demo-mode.ts`): while the site shows the sample listings
@@ -548,8 +566,8 @@ contact, agent, listing report, valuation, sign-up, saved searches):
     on `/preview` carry an HMAC cookie; everyone else is redirected to the coming-soon page
     (page loads, and browsers opening `/api/auth/*` links from account emails) or gets a 401
     (actions, `/api/*`, sitemaps). `/api/cron/*`, `/robots.txt` (then `Disallow: /`), public
-    images and the alert emails' token-checked unsubscribe routes (`/alerts/one-click`,
-    `/alerts/unsubscribe`) stay reachable, and every response says `noindex` and
+    images, the phone-tap count (`/api/telemetry/tel-click`) and the alert emails' token-checked
+    unsubscribe routes (`/alerts/one-click`, `/alerts/unsubscribe`) stay reachable, and every response says `noindex` and
     `Cache-Control: private, no-store`. Like `/preview`, the unsubscribe page then stands
     alone, without the site's header, tab bar and footer (the `src/app/(alerts)` layout and
     `SiteChrome`), so the public sees no links into the site and nothing taken from the sample
@@ -563,6 +581,22 @@ contact, agent, listing report, valuation, sign-up, saved searches):
     `/api/locations/:path*`, `/areas/:path*`, `/places/:path*` and `/agents/:path*`;
     restore that (plus `/schools/:path*`) only together with removing the gate (HANDOFF.md, after launch). The
     password is removed on launch day (README → "The preview password").
+- **Calls to action** (`src/components/content/call-link.tsx`): `CallLink` always dials the office.
+  It is in the hero of every landing page, beside a listing's price, on every available listing
+  card ("Call about MLS #…", outside the card's link and below the listing firm's name) and in the
+  fixed bar on phones (`CallBar`; a listing has `ListingCtaBar`). The broker's cell appears only
+  beside the firm's own listings (`SecondaryPhones`), on the broker's own page and in the DMCA notice, never
+  as a button. No hero holds a contact form: it has its own section further down. Agent profiles
+  are the exception: theirs stays beside the profile on wide screens.
+- **Phone-tap counts** (`src/lib/telemetry/tel-click.ts`): one click listener in the root layout
+  (`TelClickTracker`) records the page's class, the link's position (`data-cta-position`) and how
+  the visit started (Google, Bing, an AI assistant, or direct, which any other site counts as). A
+  `tel:` link to the firm needs the attribute; without it the tap counts as `inline`. The
+  dashboard and other organizations' numbers aren't counted. It sends a GA4 event if the page has `gtag`
+  (none is installed), else posts to `/api/telemetry/tel-click`, which accepts exactly those
+  three words from our own pages and writes one `{"event":"tel_click",…}` log line. Nothing is
+  stored, and there is no IP address, page address, listing or phone number in it. The privacy
+  policy describes it ("Phone number taps"): keep the two in step.
 - **Caching:** listing-derived data that only changes with the listings (home page stats,
   featured homes, area guide stats, the corridor's totals, the facet pages' counts, the footer's
   top cities, and the `/places` index) goes through `src/lib/listings/cached.ts`: `unstable_cache` with the `listings`

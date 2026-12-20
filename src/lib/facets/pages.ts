@@ -2,6 +2,7 @@ import { areaHref } from "@/config/areas";
 import { corridorAreas, type CorridorSlug } from "@/config/corridor";
 import { facetCopy } from "@/config/facet-copy";
 import { facets, type Facet } from "@/config/facets";
+import type { PageRef } from "@/lib/json-ld";
 import { getCachedFacetTotals } from "@/lib/listings/cached";
 import { describeError } from "@/lib/mls/write-errors";
 import { MIN_ACTIVE, nextIndexState } from "./hysteresis";
@@ -79,6 +80,19 @@ async function linkable(): Promise<IndexedFacet[]> {
     console.error(`[facets] couldn't load the links: ${describeError(err)}`);
     return [];
   }
+}
+
+/** The site's landing pages: the corridor's guides, then the facet pages in `indexed`. */
+export function landingPages(indexed: readonly Pick<IndexedFacet, "facet">[]): PageRef[] {
+  return [
+    ...corridorAreas.map((a) => ({ path: areaHref(a), name: a.name })),
+    ...indexed.map(({ facet }) => ({ path: facet.path, name: facetCopy(facet).name })),
+  ];
+}
+
+/** The landing pages search engines may index now, for /homes's JSON-LD. */
+export async function getLandingPages(): Promise<PageRef[]> {
+  return landingPages(await linkable());
 }
 
 export async function getGuideLinks(place: CorridorSlug) {

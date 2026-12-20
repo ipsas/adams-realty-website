@@ -1,9 +1,11 @@
 import { ArrowRight, House, Search, UsersRound } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { CallLink } from "@/components/content/call-link";
 import { ContactMethods } from "@/components/content/contact-methods";
 import { ContactForm } from "@/components/listings/contact-form";
-import { OrganizationJsonLd } from "@/components/seo/json-ld";
+import { BreadcrumbJsonLd } from "@/components/seo/json-ld";
+import { LinkButton } from "@/components/ui/button";
 import { Container } from "@/components/ui/section";
 import { CONTACT_DESCRIPTION, CONTACT_TITLE } from "@/config/brand-copy";
 import { site } from "@/config/site";
@@ -51,43 +53,70 @@ export default async function ContactPage() {
 
   return (
     <>
-      <OrganizationJsonLd />
+      <BreadcrumbJsonLd crumbs={[{ name: "Contact", path: "/contact" }]} />
       <section className="relative isolate overflow-hidden bg-brand-900 text-white">
         <div
           aria-hidden
           className="absolute inset-0 -z-10 bg-[radial-gradient(60rem_30rem_at_85%_-10%,rgb(200_155_90/0.16),transparent_60%),radial-gradient(40rem_24rem_at_0%_110%,rgb(47_117_88/0.35),transparent_65%)]"
         />
-        {/* Three grid items so phones get intro → form → next steps, while desktop keeps the form beside both. */}
-        <Container className="grid grid-cols-1 gap-12 py-16 sm:py-20 lg:grid-cols-[minmax(0,1fr)_28rem] lg:gap-x-16 lg:py-24 xl:grid-cols-[minmax(0,1fr)_30rem]">
-          <div className="min-w-0 lg:col-start-1 lg:row-start-1">
-            <p className="mb-4 flex items-center gap-2 text-xs font-semibold tracking-[0.2em] text-brass-400 uppercase">
-              <span className="h-px w-8 bg-brass-400" />
-              Contact
-            </p>
-            <h1 className="max-w-xl font-display-tight text-4xl leading-[1.05] font-normal sm:text-5xl lg:text-6xl">
-              Let&apos;s talk about <em className="font-light text-brass-100">home.</em>
-            </h1>
-            <p className="mt-6 max-w-xl text-lg leading-relaxed text-white/75">
-              Questions about a listing, a town near {site.market.focus.lake} or selling your house
-              or land? Call, email or send a message — it comes straight to our office, and
-              we&apos;ll connect you with the right agent.
-            </p>
-            {/* The office address is in the footer, the only place indexed pages name its town. */}
-            <ContactMethods
-              tone="dark"
-              only={["phone", "email", "hours"]}
-              className="mt-10 max-w-2xl"
-            />
+        <Container className="py-16 sm:py-20 lg:py-24">
+          <p className="mb-4 flex items-center gap-2 text-xs font-semibold tracking-[0.2em] text-brass-400 uppercase">
+            <span className="h-px w-8 bg-brass-400" />
+            Contact
+          </p>
+          <h1 className="max-w-xl font-display-tight text-4xl leading-[1.05] font-normal sm:text-5xl lg:text-6xl">
+            Let&apos;s talk about <em className="font-light text-brass-100">home.</em>
+          </h1>
+          <p className="mt-6 max-w-xl text-lg leading-relaxed text-white/75">
+            Questions about a listing, a town near {site.market.focus.lake} or selling your house or
+            land? Call, email or send a message — it comes straight to our office, and we&apos;ll
+            connect you with the right agent.
+          </p>
+          <div className="mt-9 flex flex-wrap gap-3">
+            <CallLink position="hero" variant="inverse" className="w-full sm:w-auto" />
+            <LinkButton
+              href="#message"
+              size="lg"
+              variant="ghost"
+              className="w-full text-white hover:bg-white/10 hover:text-white sm:w-auto"
+            >
+              Send us a message <ArrowRight />
+            </LinkButton>
           </div>
+          {/* The office address is in the footer, the only place indexed pages name its town. */}
+          <ContactMethods tone="dark" only={["email", "hours"]} className="mt-10 max-w-2xl" />
+        </Container>
+      </section>
 
-          <div
-            id="message"
-            className="scroll-mt-24 self-start rounded-3xl bg-surface p-6 text-ink shadow-pop sm:p-8 lg:col-start-2 lg:row-span-2 lg:row-start-1"
-          >
-            <h2 className="font-display-tight text-2xl font-medium">Send us a message</h2>
-            <p className="mt-1 mb-6 text-sm text-muted">
+      <section id="message" className="scroll-mt-16 pt-20 sm:pt-24">
+        <Container className="grid grid-cols-1 items-start gap-12 lg:grid-cols-[minmax(0,1fr)_28rem] lg:gap-x-16 xl:grid-cols-[minmax(0,1fr)_30rem]">
+          <div className="max-w-2xl">
+            <h2 className="font-display-tight text-3xl font-medium text-ink sm:text-4xl">
+              Send us a message
+            </h2>
+            <p className="mt-3 text-lg leading-relaxed text-muted">
               Tell us what you&apos;re looking for and how to reach you.
             </p>
+            <h3 className="mt-10 text-xs font-semibold tracking-widest text-muted uppercase">
+              What happens next
+            </h3>
+            <ol className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-3 sm:gap-6">
+              {NEXT_STEPS.map((step, i) => (
+                <li key={step.title} className="flex gap-3 sm:flex-col">
+                  <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-50 text-xs font-semibold text-brand-700 tabular">
+                    {i + 1}
+                  </span>
+                  <span>
+                    <span className="block text-sm font-semibold text-ink">{step.title}</span>
+                    <span className="mt-1 block text-sm leading-relaxed text-muted">
+                      {step.body}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </div>
+          <div className="rounded-3xl border border-line bg-surface p-6 shadow-card sm:p-8">
             <ContactForm
               source="contact"
               allowTour={false}
@@ -102,27 +131,6 @@ export default async function ContactPage() {
                   : null
               }
             />
-          </div>
-
-          <div className="max-w-2xl border-t border-white/10 pt-8 lg:col-start-1 lg:row-start-2">
-            <h2 className="text-xs font-semibold tracking-widest text-white/55 uppercase">
-              What happens next
-            </h2>
-            <ol className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-3 sm:gap-6">
-              {NEXT_STEPS.map((step, i) => (
-                <li key={step.title} className="flex gap-3 sm:flex-col">
-                  <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brass-400/15 text-xs font-semibold text-brass-400 tabular">
-                    {i + 1}
-                  </span>
-                  <span>
-                    <span className="block text-sm font-semibold text-white">{step.title}</span>
-                    <span className="mt-1 block text-sm leading-relaxed text-white/60">
-                      {step.body}
-                    </span>
-                  </span>
-                </li>
-              ))}
-            </ol>
           </div>
         </Container>
       </section>

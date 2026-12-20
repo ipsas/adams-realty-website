@@ -22,16 +22,17 @@ lead-owned: packages do not edit it.
 
 ## Chrome markers
 
-Every marker is reserved: `TabBar` returns `null` until WP2, nothing renders
-the others, and both bottom variables are 0 on every page.
+`TabBar` returns `null` until WP2. The call bars (`CallBar` on facet, school and
+/sell pages, `ListingCtaBar` on a listing) are the only users so far; on every
+other page both bottom variables are 0.
 
 - `data-own-chrome~="top"` hides the header on phones and zeroes
   `--top-chrome-h` (WP4's compact search bar, WP5's listing top bar).
 - `data-own-chrome~="bottom"` hides the tab bar on phones (WP2's auth shell,
-  WP5's action bar, WP6's staff bar).
+  WP5's action bar, WP6's staff bar, and the call bars).
 - `data-bottom-bar` marks a page's own fixed bar below 1024px: `action` (WP5)
   and `contact` reserve 4.5rem, `staff` (WP6) 3.5rem, plus the bottom inset.
-  No package produces `contact` yet. The tab bar reserves `--tabbar-h` (3.5rem;
+  `contact` is the call bars. The tab bar reserves `--tabbar-h` (3.5rem;
   3rem on short landscape screens) plus the inset. `data-state="hidden"` on a
   bar stops it counting toward the overlay height.
 - While a text field has focus (not checkboxes, radios, selects or other
@@ -54,28 +55,31 @@ exceptions:
 - the bars themselves, at `bottom-0`;
 - the popover's bottom card (below `lg`), which is modal over its scrim at z-45,
   covers the bars on purpose and uses only the safe inset (`bottom-safe-3`);
-- two bars older than the markers: the /homes List/Map toggle (`bottom-6`; the
+- one bar older than the markers: the /homes List/Map toggle (`bottom-6`; the
   results list pads its own bottom, `max-lg:pb-24`, so the Georgia MLS notice
-  at the end of the list is never under it) and the listing's call-to-action
-  bar (`ListingCtaBar`), which pads `<main>` itself (`pb-24`) until WP5
-  replaces it. It hides (`data-state="hidden"`, `inert`) while any part of
-  `#contact` is on screen, so it never covers the form's Send button.
+  at the end of the list is never under it).
+
+The call bars use the markers: `contact` reserves their height under the footer,
+so no page pads itself for them. They are opaque, fixed by CSS alone and add no
+scroll listener. `ListingCtaBar` also hides (`data-state="hidden"`, `inert`, by
+IntersectionObserver) while any part of `#contact` is on screen, so it never
+covers the form's Send button.
 
 ## Stacking
 
 `globals.css` has the short version; the full order is:
 
-| z         | Layer                                                                               |
-| --------- | ----------------------------------------------------------------------------------- |
-| 10 / 20   | Map overlays; local layers inside a component (sticky form footers, row links)      |
-| 30        | /homes List/Map toggle and the listing's call-to-action bar; results sheet (WP3)    |
-| 40        | Bottom bars (WP2, WP5, WP6); a popover panel that isn't a bottom card (`lg` and up) |
-| 45        | Popover scrim and bottom card, below `lg`                                           |
-| 50        | Site header, and inside it the location suggestions and the user menu's panel       |
-| 60        | Full-screen search (WP4)                                                            |
-| 70        | Toasts                                                                              |
-| 100       | Skip link, while focused                                                            |
-| top layer | Native `<dialog>`, above everything; toasts move into the open dialog               |
+| z         | Layer                                                                                              |
+| --------- | -------------------------------------------------------------------------------------------------- |
+| 10 / 20   | Map overlays; local layers inside a component (sticky form footers, row links)                     |
+| 30        | /homes List/Map toggle; results sheet (WP3)                                                        |
+| 40        | Bottom bars (the call bars, WP2, WP5, WP6); a popover panel that isn't a bottom card (`lg` and up) |
+| 45        | Popover scrim and bottom card, below `lg`                                                          |
+| 50        | Site header, and inside it the location suggestions and the user menu's panel                      |
+| 60        | Full-screen search (WP4)                                                                           |
+| 70        | Toasts                                                                                             |
+| 100       | Skip link, while focused                                                                           |
+| top layer | Native `<dialog>`, above everything; toasts move into the open dialog                              |
 
 ## One of each
 
@@ -87,7 +91,7 @@ e2e selectors depend on these:
 - There is one Save search button, in the results header next to Sort.
 - A page has at most one `ContactForm`, because it hardcodes its field ids
   (`c-name`, `c-phone`, `c-email`, `c-message`). It appears on /contact,
-  /agents/[slug] and in the listing's `aside#contact`. After WP5 the listing
+  /agents/[slug] and in the listing's `section#contact`. After WP5 the listing
   renders it in the tour sheet on phones or inline otherwise, never both.
 - On a listing, the first `main p.tabular` is the summary price. Nothing above
   it may be a `p.tabular`; use a `span` for counters.
@@ -125,6 +129,8 @@ view, savedAt}`, keyed without the sheet position and `save=`, params sorted
   from a list to the detail page it opened (`{from, to, at}`, 5 minutes). The
   detail page takes it and stamps its own history entry (`__arReturn` in
   `history.state`, next to Next's keys), so a reload keeps "act like Back".
+- `ar:referrer`: how the visit started (`google`, `bing`, `ai` or `direct`), for
+  the phone-tap counts.
 - `ar:list:<scope>`: the last dashboard list URL of that scope, for the return
   link's fallback (search uses `ar:lastSearch`).
 

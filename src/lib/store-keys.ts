@@ -26,10 +26,13 @@ export type StoreKey = (typeof STORE_KEYS)[keyof typeof STORE_KEYS];
  * - saveIntent (a whole key): the home a signed-out heart tap asked to save, as
  *   `{ id, at }`, so the `save=<id>` it adds to the sign-in return address saves that home
  *   only after that tap, in this tab, and only once (a shared `?save=` link saves nothing).
+ * - referrer (a whole key): how this tab first reached the site, as one word (google, bing, ai
+ *   or direct), for the tap-to-call counts (src/lib/telemetry/tel-click.ts).
  */
 export const SESSION_KEYS = {
   searchPlace: "ar:search:",
   returnTo: "ar:return:",
   lastList: "ar:list:",
   saveIntent: "ar:save-intent",
+  referrer: "ar:referrer",
 } as const;

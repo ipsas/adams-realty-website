@@ -147,6 +147,7 @@ export function ContactMethods({
             {m.href ? (
               <a
                 href={m.href}
+                data-cta-position={m.key === "phone" ? "inline" : undefined}
                 {...(m.external ? { target: "_blank", rel: "noreferrer" } : {})}
                 className={cn(
                   card,

@@ -73,7 +73,7 @@ describe("/sitemap.xml", () => {
     const { entries } = await sitemapIndex();
     const byPath = new Map(entries.map((e) => [path(e.url), e.lastModified]));
     expect(byPath.get("/sitemaps/pages.xml")).toEqual(new Date("2026-11-20T00:00:00Z"));
-    expect(byPath.get("/sitemaps/sell.xml")).toBe("2026-12-03");
+    expect(byPath.get("/sitemaps/sell.xml")).toBe("2026-12-19");
     expect(byPath.get("/sitemaps/facets.xml")).toBe(COPY_UPDATED);
     expect(byPath.get("/homes/sitemap/0.xml")).toEqual(new Date("2026-12-18T09:00:00Z"));
     for (const p of ["/sitemaps/guides.xml", "/homes/sitemap/1.xml"]) {
@@ -122,11 +122,11 @@ describe("the class files", () => {
     ]);
   });
 
-  it("sell: /sell, dated by its markup change", async () => {
+  it("sell: /sell, dated by its last change", async () => {
     expect((await sitemapFile("sell")).entries).toEqual([
       {
         url: `${base}/sell`,
-        lastModified: "2026-12-03",
+        lastModified: "2026-12-19",
         changeFrequency: "monthly",
         priority: 0.6,
       },

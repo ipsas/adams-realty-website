@@ -10,7 +10,8 @@ export type PhoneLink = { text: string; href: string };
  * or a manual listing, `fromFeed: false`), that's the office phone; then, smaller, the
  * broker's cell and the listing's own attribution phone when it is a third number (shown
  * today, so never dropped). Other brokerages' listings get null: the feed has no
- * listing-office phone, and an Adams number never shows on their listings.
+ * listing-office phone, and an Adams number is never shown as the listing firm's. The
+ * "Call about MLS #" buttons, which dial our office about any listing, stay apart from it.
  */
 export function firmListingPhones(
   l: { isCompanyListing?: boolean | null; fromFeed?: boolean | null },

@@ -38,6 +38,7 @@ export default function AlertsLayout({ children }: LayoutProps<"/">) {
           <p>
             <a
               href={telHref(site.phone)}
+              data-cta-position="footer"
               className="inline-flex min-h-10 items-center font-medium text-ink-soft hover:text-ink sm:min-h-0"
             >
               {site.phone}

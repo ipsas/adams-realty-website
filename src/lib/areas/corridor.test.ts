@@ -7,6 +7,7 @@ import {
   corridorPlaces,
   inCorridorPlace,
   isCorridorListing,
+  isUnpromotedListing,
   type CorridorListing,
 } from "./corridor";
 
@@ -172,5 +173,39 @@ describe("the SQL twins", () => {
     for (const other of ["franklin", "hart", "madison", "stephens", "royston"]) {
       expect(params).not.toContain(other);
     }
+  });
+});
+
+describe("isUnpromotedListing", () => {
+  const at = (over: Partial<CorridorListing & { addressLine1: string }>) => ({
+    ...listing(),
+    addressLine1: "1 Oak St",
+    ...over,
+  });
+
+  it("is true for a road or subdivision named for one, which its address would name", () => {
+    const hart = { city: "Hartwell", county: "Hart" };
+    expect(isUnpromotedListing(at({ ...hart, addressLine1: "1200 Royston Rd" }))).toBe(true);
+    expect(isUnpromotedListing(at({ ...hart, neighborhood: "Royston Heights" }))).toBe(true);
+    expect(isUnpromotedListing(at({ ...hart, addressLine1: "12 Franklin St" }))).toBe(false);
+  });
+
+  it.each([
+    ["Royston", "Franklin"],
+    ["ROYSTON", "Hart"],
+    ["Lavonia", "Franklin County"],
+    ["Elsewhere", "FRANKLIN"],
+    ["Royston", null],
+  ])("is true for %s in %s", (city, county) => {
+    expect(isUnpromotedListing(at({ city: city as string, county }))).toBe(true);
+  });
+
+  it.each([
+    ["Gainesville", "Hall"],
+    ["Hartwell", "Hart"],
+    ["Savannah", "Chatham"],
+    ["Elsewhere", null],
+  ])("is false for %s in %s", (city, county) => {
+    expect(isUnpromotedListing(at({ city: city as string, county }))).toBe(false);
   });
 });

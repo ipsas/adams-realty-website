@@ -9,6 +9,7 @@ export function OfficePhoneLink({ phone, className }: { phone: PhoneLink; classN
   return (
     <a
       href={phone.href}
+      data-cta-position="compliance"
       className={cn("font-medium whitespace-nowrap text-brand-700 hover:underline", className)}
     >
       {phone.text}
@@ -32,6 +33,7 @@ export function SecondaryPhones({
           {/* WCAG 2.2 target size: a 24px-tall hit area, the text stays small. */}
           <a
             href={p.href}
+            data-cta-position="compliance"
             className="inline-flex min-h-6 items-center whitespace-nowrap hover:underline"
           >
             {p.text}

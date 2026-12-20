@@ -3,6 +3,7 @@
 import { ChevronLeft, ChevronRight, Rotate3d } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState, type ReactNode } from "react";
+import { CallLink, listingCallLabel } from "@/components/content/call-link";
 import { MlsCredit } from "@/components/content/mls-attribution";
 import { LogoMark } from "@/components/layout/logo";
 import { Photo } from "@/components/ui/photo";
@@ -161,6 +162,11 @@ export function ListingCard({
         )}
         {office && firm && <SecondaryPhones phones={firm.secondary} className="mt-0.5" />}
         {l.fromFeed && !unavailable && <MlsCredit className="mt-1 text-xs text-muted" />}
+        {!unavailable && (
+          <CallLink position="card" variant="secondary" size="sm" className="mt-2.5 max-w-full">
+            <span className="truncate">{listingCallLabel(l.mlsNumber)}</span>
+          </CallLink>
+        )}
       </div>
       {!unavailable && (
         <div className="absolute top-2.5 right-2.5">

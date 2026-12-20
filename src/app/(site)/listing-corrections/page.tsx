@@ -5,6 +5,7 @@ import { telHref } from "@/components/content/contact";
 import { MlsAttribution } from "@/components/content/mls-attribution";
 import { PageIntro } from "@/components/content/page-intro";
 import { ContactForm } from "@/components/listings/contact-form";
+import { BreadcrumbJsonLd } from "@/components/seo/json-ld";
 import { Container } from "@/components/ui/section";
 import { site } from "@/config/site";
 import { getSession } from "@/lib/auth/session";
@@ -38,6 +39,9 @@ export default async function ListingCorrectionsPage(props: PageProps<"/listing-
 
   return (
     <>
+      <BreadcrumbJsonLd
+        crumbs={[{ name: "Report a listing problem", path: "/listing-corrections" }]}
+      />
       <PageIntro
         eyebrow="Listing corrections"
         title="Report a listing problem"
@@ -66,6 +70,7 @@ export default async function ListingCorrectionsPage(props: PageProps<"/listing-
               <li>
                 <a
                   href={telHref(phone)}
+                  data-cta-position="inline"
                   className="inline-flex min-h-11 items-center gap-3 font-medium text-brand-700 hover:underline"
                 >
                   <Phone className="size-5" aria-hidden /> {phone}

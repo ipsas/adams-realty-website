@@ -1,6 +1,11 @@
 import { sql, type SQL } from "drizzle-orm";
 import { normalizeAreaName } from "@/config/areas";
-import { corridorAreas, type CorridorSlug } from "@/config/corridor";
+import {
+  corridorAreas,
+  namesUnpromotedPlace,
+  UNPROMOTED_TOWNS,
+  type CorridorSlug,
+} from "@/config/corridor";
 import { listings } from "@/db/schema";
 import { isMarketState } from "@/lib/market-state";
 import { areaCondition, areaMatchKeys, normalizeCounty } from "./match";
@@ -55,6 +60,21 @@ export function inCorridorPlace(slug: CorridorSlug, l: CorridorListing): boolean
 /** In any of the corridor places. */
 export function isCorridorListing(l: CorridorListing): boolean {
   return corridorPlaces(l).length > 0;
+}
+
+/**
+ * In Royston or Franklin County, or on a road or in a subdivision named for one. Its page stays
+ * browsable but has no JSON-LD, which names neither anywhere on the site.
+ */
+export function isUnpromotedListing(
+  l: Pick<CorridorListing, "county" | "city" | "neighborhood"> & { addressLine1: string },
+): boolean {
+  return (
+    normalizeCounty(l.county ?? "") === "franklin" ||
+    UNPROMOTED_TOWNS.includes(normalizeAreaName(l.city ?? "")) ||
+    namesUnpromotedPlace(l.addressLine1) ||
+    namesUnpromotedPlace(l.neighborhood ?? "")
+  );
 }
 
 /** SQL twin of `inCorridorPlace`, for listing queries. */

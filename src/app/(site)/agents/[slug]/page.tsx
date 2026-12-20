@@ -1,9 +1,11 @@
 import { Mail, Phone } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { telHref } from "@/components/content/contact";
 import { ContactForm } from "@/components/listings/contact-form";
 import { ListingCard } from "@/components/listings/listing-card";
-import { AgentJsonLd } from "@/components/seo/json-ld";
+import { SecondaryPhones } from "@/components/listings/listing-office-contact";
+import { AgentJsonLd, BreadcrumbJsonLd } from "@/components/seo/json-ld";
 import { Avatar } from "@/components/ui/avatar";
 import { Container } from "@/components/ui/section";
 import { site } from "@/config/site";
@@ -12,6 +14,7 @@ import { getAgentBySlug } from "@/lib/agents/queries";
 import { getSession } from "@/lib/auth/session";
 import { cn } from "@/lib/cn";
 import { demoDataMode } from "@/lib/demo-mode";
+import { AGENTS_PAGE_TITLE } from "@/lib/json-ld";
 import { getAgentListings } from "@/lib/listings/queries";
 import { OG_DEFAULT_IMAGE } from "@/lib/og";
 
@@ -68,6 +71,12 @@ export default async function AgentPage(props: PageProps<"/agents/[slug]">) {
         ["Recent sales", stats.sold],
       ];
   if (a.yearsExperience !== null) tiles.unshift(["Years in real estate", a.yearsExperience]);
+  const ownLine =
+    a.phone && telHref(a.phone) === telHref(site.broker.cell) ? "cell" : "direct line";
+  const directPhone =
+    a.phone && telHref(a.phone) !== telHref(site.phone)
+      ? { text: `${a.name.split(" ")[0]}'s ${ownLine} ${a.phone}`, href: telHref(a.phone) }
+      : null;
   // Everything below is optional: a profile shows only what the agent has supplied.
   const bio = bioParagraphs(a.bio);
   const facts = (
@@ -81,6 +90,12 @@ export default async function AgentPage(props: PageProps<"/agents/[slug]">) {
   return (
     <Container className="py-12">
       <AgentJsonLd agent={a} />
+      <BreadcrumbJsonLd
+        crumbs={[
+          { name: AGENTS_PAGE_TITLE, path: "/agents" },
+          { name: a.name, path: `/agents/${a.slug}` },
+        ]}
+      />
       {/* Phones: profile, contact form, listings. Desktop: the listings fill the column under the
           profile, beside the sticky form, so a short profile leaves no gap next to it. */}
       <div className="grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,1fr)_400px]">
@@ -97,16 +112,15 @@ export default async function AgentPage(props: PageProps<"/agents/[slug]">) {
               </p>
               <h1 className="mt-1 font-display-tight text-5xl font-normal text-ink">{a.name}</h1>
               <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm text-ink-soft">
-                {a.phone && (
-                  <a
-                    href={`tel:${a.phone.replace(/\D/g, "")}`}
-                    className="flex flex-wrap items-center gap-x-2 hover:text-ink"
-                  >
-                    <Phone className="size-4 text-faint" /> {a.phone}
-                    {/* Agents without a direct line take calls at the office. */}
-                    {a.phone === site.phone && <span className="text-faint">· Office</span>}
-                  </a>
-                )}
+                {/* The office is the number to call, for every agent. */}
+                <a
+                  href={telHref(site.phone)}
+                  data-cta-position="hero"
+                  className="flex flex-wrap items-center gap-x-2 hover:text-ink"
+                >
+                  <Phone className="size-4 text-faint" /> {site.phone}
+                  <span className="text-faint">· Office</span>
+                </a>
                 {/* flex-wrap: on a narrow phone "· Office" moves under the address. */}
                 <a
                   href={`mailto:${a.email}`}
@@ -117,6 +131,8 @@ export default async function AgentPage(props: PageProps<"/agents/[slug]">) {
                   {a.email === site.email && <span className="text-faint">· Office</span>}
                 </a>
               </div>
+              {/* An agent's own line comes after the office's, smaller, as on the firm's listings. */}
+              {directPhone && <SecondaryPhones phones={[directPhone]} className="mt-2" />}
             </div>
           </div>
 

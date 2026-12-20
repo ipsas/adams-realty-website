@@ -32,7 +32,7 @@ export type SitemapFile = {
 const whole = (entries: MetadataRoute.Sitemap): SitemapFile => ({ entries, complete: true });
 
 /** The date /sell's markup (its JSON-LD) last changed. */
-const SELL_UPDATED = "2026-12-03";
+const SELL_UPDATED = "2026-12-19";
 
 /** The date the /areas hub's own copy or markup last changed: its lastmod is never earlier. */
 export const AREAS_HUB_UPDATED = "2026-12-19";

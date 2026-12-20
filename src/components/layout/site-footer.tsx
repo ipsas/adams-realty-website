@@ -92,7 +92,7 @@ export async function SiteFooter({ disclaimer }: { disclaimer?: string | null })
             <div className="mt-3.5 text-sm text-ink-soft sm:mt-6">
               <p className="py-2.5 sm:mb-1 sm:py-0">{addressLines(site.address).join(", ")}</p>
               <p>
-                <a href={telHref(site.phone)} className={contactLink}>
+                <a href={telHref(site.phone)} data-cta-position="footer" className={contactLink}>
                   {site.phone}
                 </a>
               </p>

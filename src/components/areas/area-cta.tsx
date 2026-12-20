@@ -1,6 +1,6 @@
-import { ArrowRight, Phone } from "lucide-react";
-import { buttonClasses, LinkButton } from "@/components/ui/button";
-import { site } from "@/config/site";
+import { ArrowRight } from "lucide-react";
+import { CallLink } from "@/components/content/call-link";
+import { LinkButton } from "@/components/ui/button";
 
 /** Closing band on a guide: a valuation for owners, a question line for shoppers. */
 export function AreaCta({ areaName }: { areaName: string }) {
@@ -37,15 +37,10 @@ export function AreaCta({ areaName }: { areaName: string }) {
           agent will get back to you.
         </p>
         <div className="mt-8 flex flex-wrap gap-3">
-          <LinkButton href="/contact" size="lg">
+          <CallLink position="inline" />
+          <LinkButton href="/contact" size="lg" variant="secondary">
             Send us a message
           </LinkButton>
-          <a
-            href={`tel:${site.phone.replace(/\D/g, "")}`}
-            className={buttonClasses("secondary", "lg")}
-          >
-            <Phone /> {site.phone}
-          </a>
         </div>
       </div>
     </div>

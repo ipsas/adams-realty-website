@@ -64,6 +64,7 @@ email, office hours, GREC firm license, Georgia MLS office ID and DMCA designate
 | `npm run mls:add-gamls` | Add or activate the Georgia MLS (Bridge) feed         |
 | `npm run check:fees`    | Read-only check of stored HOA fees (below)            |
 | `npm run indexnow:bulk` | Dry run of an IndexNow ping (sends only with --live)  |
+| `npm run seo:crawlers`  | Search and AI crawler report from access logs (below) |
 
 `npm run test:e2e` also starts a fake MLS photo host on 127.0.0.1:4010
 (`e2e/fixtures/photo-host.mjs`, full-size 2.5 MB photos) for the photo tests. To measure
@@ -110,6 +111,22 @@ from it) with `HOA fee audit failed: ...` (counts and a few MLS numbers) in its 
 `npm run test:fees` runs the HOA fee tests (fixture, frequency table and sync check, no
 database); it runs first in every Vercel build, before migrations and `next build`, and a
 failure fails the build.
+
+### Crawler report
+
+`npm run seo:crawlers -- access.log` prints which search and AI crawlers came, what kind of
+page they asked for and what they got, with the requests the site refused (403 or 429) listed
+at the end. It reads Vercel's JSON logs and the Common and Combined formats, takes several
+files at once, and prints JSON with `--format json`. It sends nothing anywhere and prints no
+IP address. With the Vercel CLI (team-owned projects only):
+
+```bash
+vercel logs requests --environment production --since 7d --limit 10000 --json > week.ndjson
+npm run seo:crawlers -- week.ndjson
+```
+
+10,000 requests is the CLI's most per call, and how far back it can read depends on the
+Vercel plan: if a week doesn't fit, save a file a day (or use a log drain) and name them all.
 
 ## Before launch: things only Adams Realty can provide
 

@@ -6,6 +6,8 @@ import { SavedHomesProvider } from "@/components/listings/saved-homes-provider";
 import { SiteChrome } from "@/components/layout/site-chrome";
 import { SiteHeader, type HeaderUser } from "@/components/layout/site-header";
 import { TabBar } from "@/components/layout/tab-bar";
+import { OrganizationJsonLd } from "@/components/seo/json-ld";
+import { TelClickTracker } from "@/components/telemetry/tel-click-tracker";
 import { InlineScript } from "@/components/theme/inline-script";
 import { ThemeSync } from "@/components/theme/theme-sync";
 import { PwaRuntime } from "@/components/pwa/pwa-runtime";
@@ -101,12 +103,15 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
               <div id="main" className="flex flex-1 flex-col">
                 {children}
               </div>
-              {/* Wherever the header is; visibility is CSS-only (phone:/wide: and chrome markers). */}
+              {/* Wherever the header is; visibility is CSS-only (phone:/wide: and chrome markers).
+                The firm's one JSON-LD node comes after the page's own. */}
               <SiteChrome gated={gated}>
                 <TabBar user={user} />
+                <OrganizationJsonLd />
               </SiteChrome>
               <Toaster />
               <PwaRuntime userId={user?.id ?? null} />
+              <TelClickTracker />
             </SavedHomesProvider>
           </MarketTodayProvider>
         </CopyrightYearProvider>

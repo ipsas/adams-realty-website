@@ -25,6 +25,8 @@ export function officeLookupName() {
 export const cardColumns = {
   id: listings.id,
   slug: listings.slug,
+  // For the card's "Call about MLS #" button.
+  mlsNumber: listings.mlsNumber,
   status: listings.status,
   transactionType: listings.transactionType,
   propertyType: listings.propertyType,

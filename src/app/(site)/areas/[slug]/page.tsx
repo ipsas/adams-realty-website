@@ -6,12 +6,13 @@ import { AreaAgents } from "@/components/areas/area-agents";
 import { AreaBreadcrumb } from "@/components/areas/area-breadcrumb";
 import { AreaCta } from "@/components/areas/area-cta";
 import { AreaHomes } from "@/components/areas/area-homes";
-import { AreaJsonLd } from "@/components/areas/area-json-ld";
+import { CallLink } from "@/components/content/call-link";
 import { MlsCredit } from "@/components/content/mls-attribution";
 import { MarketSnapshot } from "@/components/areas/market-snapshot";
 import { RecentSales } from "@/components/areas/recent-sales";
 import { LinkChips } from "@/components/facets/link-chips";
 import { OfficePhoneLink, SecondaryPhones } from "@/components/listings/listing-office-contact";
+import { AreaJsonLd } from "@/components/seo/json-ld";
 import { LinkButton } from "@/components/ui/button";
 import { Photo } from "@/components/ui/photo";
 import { Container } from "@/components/ui/section";
@@ -36,7 +37,6 @@ import {
   regionLabel,
   SOLD_WINDOW_DAYS,
 } from "@/lib/areas/stats";
-import { env } from "@/lib/env";
 import { getGuideLinks } from "@/lib/facets/pages";
 import { formatPrice, formatStreet } from "@/lib/format";
 import { getCachedAreaGuide } from "@/lib/listings/cached";
@@ -102,7 +102,8 @@ export default async function AreaGuidePage(props: PageProps<"/areas/[slug]">) {
 
   return (
     <>
-      <AreaJsonLd area={area} baseUrl={env.NEXT_PUBLIC_SITE_URL} />
+      {/* Only the indexed guides': no JSON-LD names Royston or Franklin County. */}
+      {isCorridorSlug(area.slug) && <AreaJsonLd area={area} />}
 
       {/* Hero */}
       <header className="border-b border-line bg-sunken/60">
@@ -129,7 +130,13 @@ export default async function AreaGuidePage(props: PageProps<"/areas/[slug]">) {
                 {area.firmIntro ? `${area.firmIntro} ${area.description}` : area.description}
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
-                <LinkButton href={mapHref} size="lg" className="w-full sm:w-auto">
+                <CallLink position="hero" className="w-full sm:w-auto" />
+                <LinkButton
+                  href={mapHref}
+                  size="lg"
+                  variant="secondary"
+                  className="w-full sm:w-auto"
+                >
                   {stats.forSale
                     ? `See ${stats.forSale} ${stats.forSale === 1 ? "home" : "homes"} for sale`
                     : `Search homes in ${area.name}`}
@@ -138,7 +145,7 @@ export default async function AreaGuidePage(props: PageProps<"/areas/[slug]">) {
                 <LinkButton
                   href="/sell#valuation"
                   size="lg"
-                  variant="secondary"
+                  variant="ghost"
                   className="w-full sm:w-auto"
                 >
                   What&apos;s my home worth?

@@ -19,8 +19,11 @@
  * - Email: Resend (src/lib/email.ts); alerts have one-click unsubscribe.
  * - Map tiles: OpenFreeMap unless NEXT_PUBLIC_MAP_STYLE_URL (or, for dark mode,
  *   NEXT_PUBLIC_MAP_STYLE_DARK_URL) points elsewhere.
- * - No analytics, advertising cookies or trackers. If any are added, update
- *   the Cookies and sharing sections (and LAST_UPDATED) first.
+ * - Phone taps: src/lib/telemetry/tel-click.ts — three fixed words (kind of page, position
+ *   of the link, google/bing/ai/direct) in one server log line; sessionStorage holds the
+ *   third for the tab. If GA4's gtag is ever added to the site the taps go there instead.
+ * - No third-party analytics, advertising cookies or trackers. If any are added, GA4
+ *   included, update the Cookies and sharing sections (and LAST_UPDATED) first.
  *
  * TODO(adams): name the hosting and database providers once chosen, and
  * confirm the retention period for inquiries with counsel.
@@ -37,11 +40,12 @@ import {
 import { ContactMethods } from "@/components/content/contact-methods";
 import { KeyPoints, LegalLayout, LegalSection, type TocItem } from "@/components/content/legal";
 import { PageIntro } from "@/components/content/page-intro";
+import { BreadcrumbJsonLd } from "@/components/seo/json-ld";
 import { site } from "@/config/site";
 import { pageOpenGraph } from "@/lib/og";
 
 /** Change whenever the policy text changes. */
-const LAST_UPDATED = "2026-09-28";
+const LAST_UPDATED = "2026-12-19";
 
 export const metadata: Metadata = {
   title: "Privacy policy",
@@ -78,6 +82,7 @@ export default function PrivacyPage() {
 
   return (
     <>
+      <BreadcrumbJsonLd crumbs={[{ name: "Privacy policy", path: "/privacy" }]} />
       <PageIntro
         eyebrow="Legal"
         title="Privacy policy"
@@ -181,6 +186,13 @@ export default function PrivacyPage() {
               you.
             </li>
             <li>
+              <strong>Phone number taps.</strong> When you tap one of our phone numbers, we count
+              it: the kind of page it was on, where on the page it was, and whether you came to the
+              site from Google, Bing, an AI assistant or anywhere else (your browser remembers that
+              one word until you close the tab). The count holds nothing about you, and not which
+              home you were looking at.
+            </li>
+            <li>
               <strong>Server logs.</strong> Like nearly every website, our hosting provider records
               basic technical details of each request — such as IP address, page requested, time and
               browser type — for security and troubleshooting.
@@ -189,9 +201,9 @@ export default function PrivacyPage() {
 
           <h3>Information we don&apos;t collect</h3>
           <p>
-            We don&apos;t use advertising or analytics trackers, we don&apos;t ask for your precise
-            location, and this site never asks for payment card numbers, bank details or Social
-            Security numbers.
+            We don&apos;t use advertising or third-party analytics trackers, we don&apos;t ask for
+            your precise location, and this site never asks for payment card numbers, bank details
+            or Social Security numbers.
           </p>
         </LegalSection>
 
@@ -214,7 +226,7 @@ export default function PrivacyPage() {
             If you don&apos;t sign in, we don&apos;t set cookies of our own. We don&apos;t use
             advertising cookies, analytics cookies, tracking pixels or social-media widgets, and our
             web fonts are served from our own servers rather than a third party. If we ever add
-            analytics, we&apos;ll update this policy first.
+            third-party analytics, we&apos;ll update this policy first.
           </p>
           <p>
             You can block or delete cookies in your browser settings. You&apos;ll still be able to

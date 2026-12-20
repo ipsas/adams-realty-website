@@ -53,7 +53,7 @@ test("the area guides page links to a town guide", async ({ page }) => {
 });
 
 test("property page has price, costs, attribution and structured data", async ({ page }) => {
-  await page.goto("/homes?ourListings=1");
+  await page.goto("/homes?ourListings=1&q=Gainesville");
   await page.locator("article a").first().click();
   await expect(page).toHaveURL(/\/homes\/[a-z0-9-]+$/);
   await expect(page.locator("main p.tabular").first()).toContainText("$");
@@ -62,8 +62,11 @@ test("property page has price, costs, attribution and structured data", async ({
   await expect(page.getByTestId("listing-info")).toContainText(
     "Listing office: Adams Realty, Inc.",
   );
-  const jsonLd = await page.locator('script[type="application/ld+json"]').textContent();
-  expect(JSON.parse(jsonLd!)["@type"]).toBe("RealEstateListing");
+  const jsonLd = await page.locator('script[type="application/ld+json"]').allTextContents();
+  const types = jsonLd.map((text) => JSON.parse(text)["@type"]);
+  expect(types).toContain("RealEstateListing");
+  // The firm's one sitewide node, from the layout.
+  expect(types.filter((t) => t === "RealEstateAgent")).toHaveLength(1);
 });
 
 test("unknown listing returns 404", async ({ page }) => {

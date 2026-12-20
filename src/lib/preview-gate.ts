@@ -1,4 +1,5 @@
 import { safeNext } from "@/lib/safe-redirect";
+import { TEL_CLICK_PATH } from "@/lib/telemetry/tel-click";
 
 /**
  * Preview gate: until the real Georgia MLS listings are connected, the public
@@ -24,6 +25,8 @@ import { safeNext } from "@/lib/safe-redirect";
  *   unsubscribe from their own servers, and each checks its own signed token.
  *   While gated, those pages render without the site's header, tab bar and
  *   footer (src/app/(alerts)/layout.tsx, SiteChrome), as /preview does.
+ *   /api/telemetry/tel-click counts taps on the phone number /preview shows; it accepts three
+ *   fixed words and returns nothing.
  * - Every response while gated says `X-Robots-Tag: noindex, nofollow` and
  *   `Cache-Control: private, no-store`, so no CDN or browser cache serves an
  *   unlocked page to the public, or the coming-soon page to a tester.
@@ -136,6 +139,9 @@ const PUBLIC_FILES = new Set([
   // alone like /preview, without the site's header and footer (src/app/(alerts)/layout.tsx).
   "/alerts/one-click",
   "/alerts/unsubscribe",
+  // The count of taps on the office number, which /preview shows: takes three fixed words and
+  // returns nothing.
+  TEL_CLICK_PATH,
 ]);
 /**
  * Cron, and public files that hold no listing data (Next's static files, app icons, logos,

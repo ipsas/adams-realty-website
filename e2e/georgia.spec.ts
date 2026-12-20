@@ -254,7 +254,7 @@ test.describe("homes outside the firm's area take questions, not tours", () => {
     await expect(page.getByRole("button", { name: "Toggle tour type" })).toHaveCount(0);
     await expect(page.getByText(/In person|See it with a local expert/)).toHaveCount(0);
     // The phone CTA (hidden on desktop) says the same.
-    await expect(page.locator("a[href='#contact']")).toHaveText("Ask a question");
+    await expect(page.locator("[data-cta-bar] a[href='#contact']")).toHaveText("Ask a question");
 
     // A throwaway address, removed at the end so test leads never crowd the dashboard.
     const email = `e2e-sam-${Date.now()}@example.com`;
@@ -286,7 +286,7 @@ test.describe("homes outside the firm's area take questions, not tours", () => {
     await expect(page.getByRole("tab", { name: "Request a tour" })).toBeVisible();
     await expect(page.locator("[data-out-of-area]")).toHaveCount(0);
     await expect(contact).not.toContainText("works mainly in Northeast Georgia");
-    await expect(page.locator("a[href='#contact']")).toHaveText("Request a tour");
+    await expect(page.locator("[data-cta-bar] a[href='#contact']")).toHaveText("Request a tour");
   });
 });
 

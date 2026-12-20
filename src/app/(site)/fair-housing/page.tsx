@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { mailtoHref, telHref } from "@/components/content/contact";
 import { EqualHousingLogo } from "@/components/content/equal-housing-logo";
 import { PageIntro } from "@/components/content/page-intro";
+import { BreadcrumbJsonLd } from "@/components/seo/json-ld";
 import { buttonClasses } from "@/components/ui/button";
 import { Container, SectionHeading } from "@/components/ui/section";
 import { site } from "@/config/site";
@@ -87,6 +88,7 @@ const COMMITMENTS = [
 export default function FairHousingPage() {
   return (
     <>
+      <BreadcrumbJsonLd crumbs={[{ name: "Fair housing", path: "/fair-housing" }]} />
       <PageIntro
         eyebrow="Fair housing"
         title={
@@ -243,7 +245,11 @@ export default function FairHousingPage() {
               body={`If you believe anyone at ${site.name} treated you unfairly, contact our office. We take every concern seriously.`}
               actions={
                 <>
-                  <a href={telHref(site.phone)} className={buttonClasses("inverse", "md")}>
+                  <a
+                    href={telHref(site.phone)}
+                    data-cta-position="inline"
+                    className={buttonClasses("inverse", "md")}
+                  >
                     <Phone /> {site.phone}
                   </a>
                   <a

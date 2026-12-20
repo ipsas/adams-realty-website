@@ -1,10 +1,11 @@
-import { ArrowRight, BadgeDollarSign, EyeOff, RefreshCcw, ShieldCheck } from "lucide-react";
+import { ArrowRight, BadgeDollarSign, EyeOff, Phone, RefreshCcw, ShieldCheck } from "lucide-react";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { telHref } from "@/components/content/contact";
 import { ListingCard } from "@/components/listings/listing-card";
 import { HeroSearch } from "@/components/search/hero-search";
-import { OrganizationJsonLd, WebSiteJsonLd } from "@/components/seo/json-ld";
+import { WebSiteJsonLd } from "@/components/seo/json-ld";
 import { Avatar } from "@/components/ui/avatar";
 import { LinkButton } from "@/components/ui/button";
 import { Photo } from "@/components/ui/photo";
@@ -55,7 +56,6 @@ export default async function HomePage() {
 
   return (
     <>
-      <OrganizationJsonLd />
       <WebSiteJsonLd />
       {/* Hero */}
       <section className="relative isolate flex min-h-[92svh] items-end overflow-hidden bg-brand-900">
@@ -137,6 +137,16 @@ export default async function HomePage() {
               See all towns <ArrowRight className="size-3.5" />
             </Link>
           </nav>
+          <p className="mt-4 flex flex-wrap items-center gap-x-2 text-sm text-white/80">
+            Rather talk?
+            <a
+              href={telHref(site.phone)}
+              data-cta-position="hero"
+              className="inline-flex min-h-11 items-center gap-2 font-semibold whitespace-nowrap text-white underline-offset-4 hover:underline"
+            >
+              <Phone className="size-4" aria-hidden /> Call {site.phone}
+            </a>
+          </p>
 
           <dl className="mt-14 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-white/15 bg-white/15 backdrop-blur-md sm:grid-cols-4">
             {[

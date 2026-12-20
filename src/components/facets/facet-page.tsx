@@ -1,11 +1,12 @@
-import { Map as MapIcon, Phone } from "lucide-react";
+import { Map as MapIcon } from "lucide-react";
 import type { Metadata } from "next";
 import { cache } from "react";
 import { AreaBreadcrumb } from "@/components/areas/area-breadcrumb";
+import { CallBar, CallLink } from "@/components/content/call-link";
 import { telHref } from "@/components/content/contact";
 import { ListingCard } from "@/components/listings/listing-card";
 import { FacetJsonLd } from "@/components/seo/json-ld";
-import { buttonClasses, LinkButton } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/button";
 import { Container, SectionHeading } from "@/components/ui/section";
 import { areaHref } from "@/config/areas";
 import { corridorAreas } from "@/config/corridor";
@@ -61,7 +62,7 @@ export async function FacetPage({ facet }: { facet: Facet }) {
 
   return (
     <>
-      <FacetJsonLd facet={facet} listings={homes} />
+      <FacetJsonLd facet={facet} homes={homes} />
 
       <header className="border-b border-line bg-sunken/60">
         <Container className="pt-3 pb-14 sm:pt-5 sm:pb-16">
@@ -85,12 +86,7 @@ export async function FacetPage({ facet }: { facet: Facet }) {
             </p>
           ))}
           <div className="mt-8">
-            <a
-              href={telHref(site.phone)}
-              className={buttonClasses("primary", "lg", "w-full sm:w-auto")}
-            >
-              <Phone /> Call {site.phone}
-            </a>
+            <CallLink position="hero" className="w-full sm:w-auto" />
           </div>
         </Container>
       </header>
@@ -149,6 +145,8 @@ export async function FacetPage({ facet }: { facet: Facet }) {
           <LinkChips heading="More high schools" links={links.schools} />
         </div>
       </Container>
+
+      <CallBar />
     </>
   );
 }
@@ -178,6 +176,7 @@ function PhoneText({ children }: { children: string }) {
           <a
             key={i}
             href={telHref(site.phone)}
+            data-cta-position="inline"
             className="font-medium whitespace-nowrap text-brand-700 hover:underline"
           >
             {site.phone}

@@ -20,6 +20,7 @@
     "mls:sync": "tsx scripts/sync.ts",
     "mls:add-gamls": "tsx scripts/add-gamls-source.ts",
     "indexnow:bulk": "tsx scripts/indexnow-bulk.ts",
+    "seo:crawlers": "tsx scripts/parse-crawler-logs.ts",
     "check:fees": "tsx scripts/check-fees.ts",
     "backfill:hoa-frequency": "tsx scripts/backfill-hoa-frequency.ts",
     "perf:seed": "tsx scripts/perf/seed.ts",

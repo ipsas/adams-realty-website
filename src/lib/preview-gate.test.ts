@@ -111,6 +111,7 @@ describe("what the gate leaves open", () => {
       "/_next/static/chunks/app.js",
       "/alerts/one-click",
       "/alerts/unsubscribe",
+      "/api/telemetry/tel-click",
     ]) {
       expect(isPreviewExemptPath(p), p).toBe(true);
     }

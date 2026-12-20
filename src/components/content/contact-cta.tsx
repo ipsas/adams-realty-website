@@ -1,11 +1,10 @@
-import { ArrowRight, Phone } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import type { ReactNode } from "react";
-import { LinkButton, buttonClasses } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/button";
 import { Container } from "@/components/ui/section";
-import { site } from "@/config/site";
-import { telHref } from "./contact";
+import { CallLink } from "./call-link";
 
-/** Closing call to action for company pages: message us, or call the office. */
+/** Closing call to action for company pages: call the office, or message us. */
 export function ContactCta({
   eyebrow = "Let's talk",
   title,
@@ -29,12 +28,10 @@ export function ContactCta({
             <p className="mt-5 text-lg leading-relaxed text-ink-soft">{body}</p>
           </div>
           <div className="flex flex-col gap-3 sm:flex-row lg:flex-col">
-            <LinkButton href="/contact" size="lg">
+            <CallLink position="inline" />
+            <LinkButton href="/contact" size="lg" variant="secondary">
               Send us a message <ArrowRight />
             </LinkButton>
-            <a href={telHref(site.phone)} className={buttonClasses("secondary", "lg")}>
-              <Phone /> Call {site.phone}
-            </a>
           </div>
         </div>
       </Container>

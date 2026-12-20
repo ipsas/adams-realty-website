@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { CORRIDOR_SLUGS } from "@/config/corridor";
+import { facetCopy } from "@/config/facet-copy";
 import { facets } from "@/config/facets";
 import { getCachedFacetTotals } from "@/lib/listings/cached";
 import type { FacetTotal } from "./queries";
@@ -9,7 +10,8 @@ vi.mock("@/lib/listings/cached", () => ({ getCachedFacetTotals: vi.fn() }));
 vi.mock("./state", () => ({ readIndexStates: vi.fn() }));
 const totals = vi.mocked(getCachedFacetTotals);
 const states = vi.mocked(readIndexStates);
-const { getFacetLinks, getGuideLinks, getIndexedFacets } = await import("./pages");
+const { getFacetLinks, getGuideLinks, getIndexedFacets, getLandingPages, landingPages } =
+  await import("./pages");
 
 const NOW = new Date("2026-12-19T12:00:00Z");
 const total = (path: string, count: number, places: Record<string, number> = {}): FacetTotal => ({
@@ -129,5 +131,41 @@ describe("links", () => {
     totals.mockRejectedValue(new Error("no database"));
     expect(await getGuideLinks("buford")).toEqual({ features: [], schools: [] });
     expect(error).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the landing pages in /homes's schema", () => {
+  const guides = CORRIDOR_SLUGS.map((slug) => `/areas/${slug}`);
+
+  it("are the nine guides, then the facet pages by their names, never a listing", () => {
+    const pages = landingPages(facets.map((f) => ({ facet: f })));
+    expect(pages.map((p) => p.path)).toEqual([...guides, ...facets.map((f) => f.path)]);
+    expect(pages).toHaveLength(68);
+    expect(pages.slice(9).map((p) => p.name)).toEqual(facets.map((f) => facetCopy(f).name));
+    for (const { path, name } of pages) {
+      expect(path).toMatch(/^\/(areas|schools)\/[a-z0-9-]+(\/[a-z0-9-]+)?$/);
+      expect(name).not.toBe("");
+      expect(`${path} ${name}`).not.toMatch(/royston|franklin/i);
+    }
+  });
+
+  it("leave out a facet page search engines may not index now", async () => {
+    states.mockResolvedValue(null);
+    totals.mockResolvedValue([
+      total("/areas/gainesville/no-hoa", 3),
+      total("/areas/buford/no-hoa", 2),
+      total("/schools/buford-high-school", 8),
+    ]);
+    expect((await getLandingPages()).map((p) => p.path)).toEqual([
+      ...guides,
+      "/areas/gainesville/no-hoa",
+      "/schools/buford-high-school",
+    ]);
+  });
+
+  it("are the guides alone when the counts can't be loaded", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    totals.mockRejectedValue(new Error("no database"));
+    expect((await getLandingPages()).map((p) => p.path)).toEqual(guides);
   });
 });

@@ -34,6 +34,11 @@ statements about the firm stay Northeast Georgia. See README.md for setup and AR
   (`src/lib/seo/sitemaps.ts`) and unlinked as a guide from indexed pages (`corridorGuide`). Don't
   mention Royston or Franklin County in indexed copy outside the footer. Any other town list comes
   from the listings (`getTopCities`, `/places`), never from code.
+- Every call button is `CallLink` (`src/components/content/call-link.tsx`), which dials the office.
+  A `tel:` link to the firm says where it is with `data-cta-position`; another organization's number
+  (711, HUD) must not have it. The broker's cell is only ever an attribution line. No form in a hero
+  (agent profiles keep theirs beside the profile). JSON-LD has one `RealEstateAgent` node, from the root layout:
+  other nodes use `firmRef` or its `@id`, and none has the firm's address, Royston or Franklin County.
 - IndexNow pings (`src/lib/seo/indexnow.ts`) go out only from the live site; tests mock `fetch`, and
   `npm run indexnow:bulk -- --live` is the owner's to run.
 - Georgia MLS IDX rules (ARCHITECTURE.md → "Georgia MLS display rules"): every public listing

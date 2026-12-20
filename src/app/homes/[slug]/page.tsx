@@ -19,6 +19,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Fragment, type ReactNode } from "react";
+import { CallLink, listingCallLabel } from "@/components/content/call-link";
 import { MlsAttribution } from "@/components/content/mls-attribution";
 import { telHref } from "@/components/content/contact";
 import { ReturnLink } from "@/components/layout/return-link";
@@ -26,7 +27,7 @@ import { SiteFooter } from "@/components/layout/site-footer";
 import { ContactForm } from "@/components/listings/contact-form";
 import { CountView } from "@/components/listings/count-view";
 import { ListingCard } from "@/components/listings/listing-card";
-import { ListingCtaBar } from "@/components/listings/listing-cta-bar";
+import { ContactFormLink, ListingCtaBar } from "@/components/listings/listing-cta-bar";
 import { OfficePhoneLink, SecondaryPhones } from "@/components/listings/listing-office-contact";
 import { LocationMapLazy } from "@/components/listings/location-map-lazy";
 import { PaymentCalculator } from "@/components/listings/payment-calculator";
@@ -34,12 +35,14 @@ import { PhotoGallery } from "@/components/listings/photo-gallery";
 import { RecordView } from "@/components/listings/record-view";
 import { SaveButton } from "@/components/listings/save-button";
 import { ShareButton } from "@/components/listings/share-button";
+import { JsonLd } from "@/components/seo/json-ld";
 import { Avatar } from "@/components/ui/avatar";
 import { Expandable } from "@/components/ui/expandable";
 import { Container } from "@/components/ui/section";
 import { site } from "@/config/site";
 import { db } from "@/db";
 import type { ListingFeatures } from "@/db/schema";
+import { isUnpromotedListing } from "@/lib/areas/corridor";
 import { offersTours } from "@/lib/areas/firm-area";
 import { placeHref } from "@/lib/areas/links";
 import { marketToday } from "@/lib/areas/stats";
@@ -187,18 +190,20 @@ export default async function ListingPage(props: PageProps<"/homes/[slug]">) {
   const office = listingOfficeLabel(l, site);
   // Georgia law: on the firm's own listings, its office phone is the primary number.
   const firm = office ? firmListingPhones(l, attributionPhone) : null;
-  // The sidebar's agent block already shows the broker's cell when it's the agent's phone.
-  const cellHref = telHref(site.broker.cell);
-  const agentIsCell = !!agent?.phone && telHref(agent.phone) === cellHref;
-  const sidebarSecondary =
-    firm?.secondary.filter((p) => !(agentIsCell && p.href === cellHref)) ?? [];
+  // The broker's cell is only ever a line of the firm's attribution: the sidebar's agent block
+  // calls the office for the broker, as it does for agents without a direct line.
+  const agentPhone =
+    agent?.phone && telHref(agent.phone) === telHref(site.broker.cell) ? site.phone : agent?.phone;
+  // Off the market there's nothing left to ask about: just the firm.
+  const callLabel = listingCallLabel(l.removedAt ? null : l.mlsNumber);
+  const formLabel = !tours ? "Ask a question" : sold ? "Ask about this home" : "Request a tour";
   const hoa = hoaFact(l);
   const details = listingDetailGroups(l);
 
   return (
     <>
-      <main className="flex-1 pb-24 lg:pb-0">
-        <JsonLd data={data} />
+      <main className="flex-1">
+        <ListingJsonLd data={data} />
         <CountView listingId={l.id} />
         <RecordView
           snapshot={{
@@ -256,7 +261,7 @@ export default async function ListingPage(props: PageProps<"/homes/[slug]">) {
                 ))}
               </nav>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {canEdit && (
                 <Link
                   href={`/dashboard/listings/${l.id}`}
@@ -267,6 +272,11 @@ export default async function ListingPage(props: PageProps<"/homes/[slug]">) {
               )}
               <ShareButton title={formatFullAddress(l)} />
               {!l.removedAt && <SaveButton listingId={l.id} variant="outline" />}
+              <CallLink position="hero" size="md" className="rounded-full">
+                <span>
+                  Call <span className="max-sm:sr-only">{site.phone}</span>
+                </span>
+              </CallLink>
             </div>
           </div>
 
@@ -292,10 +302,15 @@ export default async function ListingPage(props: PageProps<"/homes/[slug]">) {
               </div>
               <div className="mt-4 flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
                 <div>
-                  <p className="text-4xl font-semibold tracking-tight text-ink tabular sm:text-5xl">
-                    {formatPrice(sold && l.closePrice ? l.closePrice : l.listPrice)}
-                    {rent && <span className="text-xl font-normal text-muted">/mo</span>}
-                  </p>
+                  <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+                    <p className="text-4xl font-semibold tracking-tight text-ink tabular sm:text-5xl">
+                      {formatPrice(sold && l.closePrice ? l.closePrice : l.listPrice)}
+                      {rent && <span className="text-xl font-normal text-muted">/mo</span>}
+                    </p>
+                    <CallLink position="price" size="md">
+                      {callLabel}
+                    </CallLink>
+                  </div>
                   {sold && l.closeDate && (
                     <p className="mt-1 text-sm text-muted">
                       Sold {formatDate(l.closeDate)} · listed at {formatPrice(l.listPrice)}
@@ -638,8 +653,8 @@ export default async function ListingPage(props: PageProps<"/homes/[slug]">) {
               </section>
             </div>
 
-            {/* Contact sidebar */}
-            <aside id="contact" className="scroll-mt-20 lg:sticky lg:top-24 lg:self-start">
+            {/* Who to call. The form is its own section (#contact), below. */}
+            <aside className="lg:sticky lg:top-24 lg:self-start">
               <div className="rounded-3xl border border-line bg-surface p-6 shadow-card">
                 {firm && (
                   <div className="mb-5" data-testid="contact-office">
@@ -650,7 +665,7 @@ export default async function ListingPage(props: PageProps<"/homes/[slug]">) {
                       phone={firm.office}
                       className="flex min-h-11 items-center text-sm pointer-fine:mt-0.5 pointer-fine:min-h-6"
                     />
-                    {sidebarSecondary.length > 0 && <SecondaryPhones phones={sidebarSecondary} />}
+                    <SecondaryPhones phones={firm.secondary} />
                   </div>
                 )}
                 {agent ? (
@@ -668,65 +683,96 @@ export default async function ListingPage(props: PageProps<"/homes/[slug]">) {
                       >
                         {agent.name}
                       </Link>
-                      {agent.phone && (
+                      {agentPhone && (
                         // Tap to call: buyers on phones call.
                         <a
-                          href={telHref(agent.phone)}
-                          className="flex min-h-11 items-center text-sm font-medium text-brand-700 hover:underline pointer-fine:mt-0.5 pointer-fine:min-h-0"
+                          href={telHref(agentPhone)}
+                          data-cta-position="sidebar"
+                          className="flex min-h-11 flex-wrap items-center gap-x-1 text-sm font-medium text-brand-700 hover:underline pointer-fine:mt-0.5 pointer-fine:min-h-0"
                           data-testid="agent-phone"
                         >
                           {/* Agents without a direct line take calls at the office: say so. */}
-                          {agent.phone === site.phone ? "Call the office" : "Call"}{" "}
-                          <span className="whitespace-nowrap">{agent.phone}</span>
+                          {agentPhone === site.phone ? "Call the office" : "Call"}
+                          <span className="whitespace-nowrap">{agentPhone}</span>
                         </a>
                       )}
                     </div>
                   </div>
-                ) : tours ? (
-                  <div className="mb-5">
-                    <p className="font-display-tight text-xl text-ink">
-                      See it with a local expert
-                    </p>
-                    <p className="mt-1 text-sm text-muted">
-                      An {site.name} agent can {home ? "tour this home" : "show you this property"}{" "}
-                      with you — often same day — and tell you what the listing doesn&apos;t.
-                    </p>
-                  </div>
                 ) : (
-                  <div className="mb-5" data-out-of-area>
-                    <h2 className="font-display-tight text-xl text-ink">Ask a question</h2>
+                  <div className="mb-5">
+                    <p className="font-display-tight text-xl text-ink">Talk to {site.name}</p>
                     <p className="mt-1 text-sm text-muted">
-                      {site.name} works mainly in {site.market.region}. Send us your question about
-                      this home and our office will get back to you.
+                      {l.removedAt
+                        ? "This home is off the market. We can help you find similar ones."
+                        : `Our office can answer questions about this ${home ? "home" : "property"}.`}
                     </p>
                   </div>
                 )}
-                {l.removedAt ? (
-                  <p className="text-sm text-muted">
+                {agent && l.removedAt && (
+                  <p className="mb-5 text-sm text-muted">
                     This home is off the market. We can help you find similar ones.
                   </p>
-                ) : (
-                  <ContactForm
-                    listingId={l.id}
-                    source="listing"
-                    compact
-                    allowTour={!sold && tours}
-                    today={marketToday()}
-                    defaultMessage={`I'm interested in ${street}.`}
-                    user={
-                      session
-                        ? {
-                            name: session.user.name,
-                            email: session.user.email,
-                            phone: session.user.phone,
-                          }
-                        : null
-                    }
-                  />
                 )}
+                <CallLink position="sidebar" className="w-full">
+                  {callLabel}
+                </CallLink>
+                {!l.removedAt && <ContactFormLink label={formLabel} className="mt-3 w-full" />}
               </div>
             </aside>
           </div>
+
+          {!l.removedAt && (
+            <section
+              id="contact"
+              className="mt-16 grid scroll-mt-20 grid-cols-1 gap-8 rounded-3xl border border-line bg-surface p-6 shadow-card sm:p-10 lg:grid-cols-[minmax(0,1fr)_420px] lg:gap-16"
+            >
+              {tours && sold ? (
+                <div>
+                  <h2 className="font-display-tight text-3xl font-medium text-ink">{formLabel}</h2>
+                  <p className="mt-3 max-w-md leading-relaxed text-muted">
+                    Send us your question and we&apos;ll get back to you.
+                  </p>
+                </div>
+              ) : tours ? (
+                <div>
+                  <h2 className="font-display-tight text-3xl font-medium text-ink">
+                    See it with a local expert
+                  </h2>
+                  <p className="mt-3 max-w-md leading-relaxed text-muted">
+                    An {site.name} agent can {home ? "tour this home" : "show you this property"}{" "}
+                    with you — often same day — and tell you what the listing doesn&apos;t.
+                  </p>
+                </div>
+              ) : (
+                <div data-out-of-area>
+                  <h2 className="font-display-tight text-3xl font-medium text-ink">
+                    Ask a question
+                  </h2>
+                  <p className="mt-3 max-w-md leading-relaxed text-muted">
+                    {site.name} works mainly in {site.market.region}. Send us your question about
+                    this home and our office will get back to you.
+                  </p>
+                </div>
+              )}
+              <ContactForm
+                listingId={l.id}
+                source="listing"
+                compact
+                allowTour={!sold && tours}
+                today={marketToday()}
+                defaultMessage={`I'm interested in ${street}.`}
+                user={
+                  session
+                    ? {
+                        name: session.user.name,
+                        email: session.user.email,
+                        phone: session.user.phone,
+                      }
+                    : null
+                }
+              />
+            </section>
+          )}
 
           {similar.length > 0 && (
             <section className="mt-20" data-testid="similar-homes">
@@ -751,7 +797,7 @@ export default async function ListingPage(props: PageProps<"/homes/[slug]">) {
         {/* Mobile CTA: hides while the form is on screen, and leads to it. */}
         {!l.removedAt && (
           <ListingCtaBar
-            label={!tours ? "Ask a question" : sold ? "Ask about this home" : "Request a tour"}
+            label={formLabel}
             summary={
               <>
                 <p className="font-semibold text-ink tabular">
@@ -766,13 +812,7 @@ export default async function ListingPage(props: PageProps<"/homes/[slug]">) {
           />
         )}
       </main>
-      {l.removedAt ? (
-        <SiteFooter disclaimer={footerDisclaimer} />
-      ) : (
-        <div className="pb-[calc(69px+var(--sai-bottom))] lg:pb-0">
-          <SiteFooter disclaimer={footerDisclaimer} />
-        </div>
-      )}
+      <SiteFooter disclaimer={footerDisclaimer} />
     </>
   );
 }
@@ -930,21 +970,17 @@ function eventLabel(e: ListingDetail["events"][number]): string {
   }
 }
 
-function JsonLd({ data }: { data: ListingDetail }) {
+/**
+ * The listing and its breadcrumbs, the page's first JSON-LD. None in Royston or Franklin County,
+ * which no JSON-LD names; those pages aren't indexed anyway.
+ */
+function ListingJsonLd({ data }: { data: ListingDetail }) {
   const l = data.listing;
-  const json = listingJsonLd(l, data.media, env.NEXT_PUBLIC_SITE_URL);
-  const breadcrumbs = listingBreadcrumbJsonLd(l, env.NEXT_PUBLIC_SITE_URL);
+  if (isUnpromotedListing(l)) return null;
   return (
     <>
-      <script
-        type="application/ld+json"
-        // Escaping "<" prevents a listing's text from closing the script tag.
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(json).replace(/</g, "\\u003c") }}
-      />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbs).replace(/</g, "\\u003c") }}
-      />
+      <JsonLd data={listingJsonLd(l, data.media, env.NEXT_PUBLIC_SITE_URL)} />
+      <JsonLd data={listingBreadcrumbJsonLd(l, env.NEXT_PUBLIC_SITE_URL)} />
     </>
   );
 }
