@@ -6,19 +6,22 @@ import { AreaAgents } from "@/components/areas/area-agents";
 import { AreaBreadcrumb } from "@/components/areas/area-breadcrumb";
 import { AreaCta } from "@/components/areas/area-cta";
 import { AreaHomes } from "@/components/areas/area-homes";
-import { CallLink } from "@/components/content/call-link";
-import { MlsCredit } from "@/components/content/mls-attribution";
+import { HubLinks, HubNearby } from "@/components/areas/hub-links";
 import { MarketSnapshot } from "@/components/areas/market-snapshot";
 import { RecentSales } from "@/components/areas/recent-sales";
-import { LinkChips } from "@/components/facets/link-chips";
+import { AnswerIntro } from "@/components/content/answer-intro";
+import { CallBar, CallLink } from "@/components/content/call-link";
+import { MlsCredit } from "@/components/content/mls-attribution";
 import { OfficePhoneLink, SecondaryPhones } from "@/components/listings/listing-office-contact";
 import { AreaJsonLd } from "@/components/seo/json-ld";
 import { LinkButton } from "@/components/ui/button";
 import { Photo } from "@/components/ui/photo";
 import { Container } from "@/components/ui/section";
 import { areaHref, areaRegions, areas, countyLabel, type Area } from "@/config/areas";
-import { corridorAreas, isCorridorSlug } from "@/config/corridor";
+import { isCorridorSlug } from "@/config/corridor";
+import { hubCopy } from "@/config/hub-copy";
 import { site } from "@/config/site";
+import { db } from "@/db";
 import { NEARBY_GUIDES_HEADING, nearbyAreas } from "@/lib/areas/nearby";
 import { cn } from "@/lib/cn";
 import {
@@ -43,6 +46,7 @@ import { getCachedAreaGuide } from "@/lib/listings/cached";
 import type { CardRow } from "@/lib/listings/card";
 import { firmListingPhones } from "@/lib/listings/firm-phones";
 import { listingOfficeLabel } from "@/lib/listings/office-label";
+import { gamlsLastSyncedAt } from "@/lib/mls/last-updated";
 import { OG_DEFAULT_IMAGE } from "@/lib/og";
 import { searchHref } from "@/lib/search/params";
 
@@ -50,11 +54,14 @@ export async function generateMetadata(props: PageProps<"/areas/[slug]">): Promi
   const guide = await getCachedAreaGuide((await props.params).slug);
   if (!guide) return { title: "Area not found" };
   const { area, stats } = guide;
-  const title = `${placeName(area)} homes for sale & area guide`;
-  const description = metaDescription(area, stats);
+  // Only the corridor guides are indexed (src/config/corridor.ts); the rest stay browsable.
+  const hub = isCorridorSlug(area.slug) ? hubCopy(area.slug) : null;
+  const title = hub?.title ?? `${placeName(area)} homes for sale & area guide`;
+  const description = hub?.description ?? metaDescription(area, stats);
   const url = areaHref(area);
   return {
-    title,
+    // A hub's approved title already ends with the site's name.
+    title: hub ? { absolute: title } : title,
     description,
     alternates: { canonical: url },
     openGraph: {
@@ -63,47 +70,62 @@ export async function generateMetadata(props: PageProps<"/areas/[slug]">): Promi
       url,
       images: stats.photo ? [{ url: stats.photo }] : [OG_DEFAULT_IMAGE],
     },
-    // Only the corridor guides are indexed (src/config/corridor.ts); the rest stay browsable.
-    robots: isCorridorSlug(area.slug) ? undefined : { index: false, follow: true },
+    robots: hub ? undefined : { index: false, follow: true },
   };
 }
 
+/**
+ * An area guide. The nine corridor hubs lead with the live count and its answer
+ * (src/config/hub-copy.ts), link only indexed pages and show no past sales, as the site holds
+ * only the firm's own.
+ */
 export default async function AreaGuidePage(props: PageProps<"/areas/[slug]">) {
   const guide = await getCachedAreaGuide((await props.params).slug);
   if (!guide) notFound();
   const { area, stats } = guide;
-  const [newest, poolTotal, featured, sales, agents, facetLinks] = await Promise.all([
+  const hubSlug = isCorridorSlug(area.slug) ? area.slug : null;
+  const hub = hubSlug && hubCopy(hubSlug);
+  const [newest, poolTotal, featured, sales, agents, facetLinks, updated] = await Promise.all([
     getAreaListings(area, 9),
     getAreaListingCount(area),
     getAreaFeaturedListing(area),
-    getAreaRecentSales(area, 4),
+    hub ? [] : getAreaRecentSales(area, 4),
     getAreaAgents(area),
-    isCorridorSlug(area.slug) ? getGuideLinks(area.slug) : null,
+    hubSlug && getGuideLinks(hubSlug),
+    hub && gamlsLastSyncedAt(db),
   ]);
   const { homes, total } = areaGrid(newest, featured, 8, poolTotal);
   const asOf = new Date();
   const mapHref = searchHref({ q: area.name });
   const soldHref = searchHref({ q: area.name, mode: "sold", soldWithinDays: SOLD_WINDOW_DAYS });
-  // An indexed guide links only to indexed guides; the others link to any.
-  const linkable: readonly Area[] = isCorridorSlug(area.slug) ? corridorAreas : areas;
-  const siblings = linkable.filter((a) => a.region === area.region && a.slug !== area.slug);
-  // A region of one links a few guides from every other region instead.
-  const related = siblings.length
-    ? siblings
-    : areaRegions.flatMap((r) =>
-        linkable.filter((a) => a.region === r.id && a.slug !== area.slug).slice(0, 3),
-      );
-  // The nearest guides in any region, so links cross county lines.
-  const nearby = nearbyAreas(
-    area,
-    linkable,
-    related.map((a) => a.slug),
+  const place = (
+    <>
+      <p className="mt-4 flex items-start gap-2 text-sm font-medium text-ink-soft">
+        <MapPin className="mt-0.5 size-4 shrink-0 text-faint" />
+        <span>
+          {area.city === area.name ? "" : `${area.city} · `}
+          {area.wholeCounty ? "Georgia" : `${countyLabel(area)}, Georgia`}
+        </span>
+      </p>
+      <p className="mt-6 max-w-xl text-lg leading-relaxed text-ink-soft">
+        {area.firmIntro ? `${area.firmIntro} ${area.description}` : area.description}
+      </p>
+    </>
+  );
+  const localAgents = (
+    <div className="min-w-0">
+      <div className="mb-6">
+        <h2 className="font-display-tight text-3xl font-medium text-ink">Local agents</h2>
+        <p className="mt-1 text-sm text-muted">Adams agents who work in {area.name}</p>
+      </div>
+      <AreaAgents agents={agents} areaName={area.name} />
+    </div>
   );
 
   return (
     <>
       {/* Only the indexed guides': no JSON-LD names Royston or Franklin County. */}
-      {isCorridorSlug(area.slug) && <AreaJsonLd area={area} />}
+      {hub && <AreaJsonLd area={area} />}
 
       {/* Hero */}
       <header className="border-b border-line bg-sunken/60">
@@ -116,19 +138,20 @@ export default async function AreaGuidePage(props: PageProps<"/areas/[slug]">) {
                 <span className="h-px w-8 bg-brass-500" />
                 {regionLabel(area.region)}
               </p>
-              <h1 className="font-display-tight text-5xl leading-[1.02] font-normal text-ink sm:text-6xl lg:text-7xl">
-                {area.name}
-              </h1>
-              <p className="mt-4 flex items-start gap-2 text-sm font-medium text-ink-soft">
-                <MapPin className="mt-0.5 size-4 shrink-0 text-faint" />
-                <span>
-                  {area.city === area.name ? "" : `${area.city} · `}
-                  {area.wholeCounty ? "Georgia" : `${countyLabel(area)}, Georgia`}
-                </span>
-              </p>
-              <p className="mt-6 max-w-xl text-lg leading-relaxed text-ink-soft">
-                {area.firmIntro ? `${area.firmIntro} ${area.description}` : area.description}
-              </p>
+              {hub ? (
+                <AnswerIntro
+                  h1={hub.h1(stats.forSale)}
+                  answer={hub.answer(stats.forSale, updated)}
+                  notes={hub.notes}
+                />
+              ) : (
+                <>
+                  <h1 className="font-display-tight text-5xl leading-[1.02] font-normal text-ink sm:text-6xl lg:text-7xl">
+                    {area.name}
+                  </h1>
+                  {place}
+                </>
+              )}
               <div className="mt-8 flex flex-wrap gap-3">
                 <CallLink position="hero" className="w-full sm:w-auto" />
                 <LinkButton
@@ -143,7 +166,7 @@ export default async function AreaGuidePage(props: PageProps<"/areas/[slug]">) {
                   <ArrowRight />
                 </LinkButton>
                 <LinkButton
-                  href="/sell#valuation"
+                  href={hub ? hub.sell.href : "/sell#valuation"}
                   size="lg"
                   variant="ghost"
                   className="w-full sm:w-auto"
@@ -151,6 +174,7 @@ export default async function AreaGuidePage(props: PageProps<"/areas/[slug]">) {
                   What&apos;s my home worth?
                 </LinkButton>
               </div>
+              {hub && <div className="mt-10 border-t border-line pt-4">{place}</div>}
             </div>
             <FeaturedHome
               listing={featured}
@@ -183,7 +207,16 @@ export default async function AreaGuidePage(props: PageProps<"/areas/[slug]">) {
               Live as of {formatAsOf(asOf)}
             </p>
           </div>
-          <MarketSnapshot stats={stats} rentalsHref={searchHref({ q: area.name, mode: "rent" })} />
+          <MarketSnapshot
+            stats={stats}
+            rentalsHref={searchHref({ q: area.name, mode: "rent" })}
+            activeOnly={!!hub}
+          />
+          {hub?.county && (
+            <p className="mt-6 max-w-3xl text-sm leading-relaxed text-muted">
+              {hub.county.snapshot}
+            </p>
+          )}
         </Container>
       </section>
 
@@ -249,119 +282,65 @@ export default async function AreaGuidePage(props: PageProps<"/areas/[slug]">) {
 
       {/* Homes for sale */}
       <AreaHomes areaName={area.name} homes={homes} total={total} />
-      {facetLinks && (facetLinks.features.length > 0 || facetLinks.schools.length > 0) && (
-        <Container className="space-y-8 pb-16 sm:pb-20">
-          <LinkChips heading={`${area.name} homes by feature`} links={facetLinks.features} />
-          <LinkChips heading={`${area.name} homes by high school`} links={facetLinks.schools} />
-        </Container>
-      )}
+      {hub && facetLinks && <HubLinks areaName={area.name} copy={hub} links={facetLinks} />}
 
-      {/* Recently sold + local agents */}
-      <section className="pb-16 sm:pb-20">
-        <Container className="grid grid-cols-1 gap-14 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:gap-16">
-          <div id="recently-sold" className="min-w-0 scroll-mt-24">
-            <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <h2 className="font-display-tight text-3xl font-medium text-ink">Recently sold</h2>
-                <p className="mt-1 text-sm text-muted">
-                  Closed sales in the last 6 months, newest first
-                </p>
+      {/* Recently sold (not on a hub) + local agents */}
+      {hub ? (
+        <section className="pb-16 sm:pb-20">
+          <Container>{localAgents}</Container>
+        </section>
+      ) : (
+        <section className="pb-16 sm:pb-20">
+          <Container className="grid grid-cols-1 gap-14 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:gap-16">
+            <div id="recently-sold" className="min-w-0 scroll-mt-24">
+              <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <h2 className="font-display-tight text-3xl font-medium text-ink">
+                    Recently sold
+                  </h2>
+                  <p className="mt-1 text-sm text-muted">
+                    Closed sales in the last 6 months, newest first
+                  </p>
+                </div>
+                {sales.length > 0 && (
+                  <Link
+                    href={soldHref}
+                    className="-my-2 flex h-10 items-center gap-1 text-sm font-medium text-brand-700 hover:underline"
+                  >
+                    All sold homes <ArrowRight className="size-4" />
+                  </Link>
+                )}
               </div>
-              {sales.length > 0 && (
-                <Link
-                  href={soldHref}
-                  className="-my-2 flex h-10 items-center gap-1 text-sm font-medium text-brand-700 hover:underline"
-                >
-                  All sold homes <ArrowRight className="size-4" />
-                </Link>
+              {sales.length ? (
+                <RecentSales sales={sales} />
+              ) : (
+                <p className="rounded-2xl border border-dashed border-line-strong p-6 text-sm text-muted">
+                  No closed sales in {area.name} in the last {SOLD_WINDOW_DAYS} days.
+                </p>
               )}
             </div>
-            {sales.length ? (
-              <RecentSales sales={sales} />
-            ) : (
-              <p className="rounded-2xl border border-dashed border-line-strong p-6 text-sm text-muted">
-                No closed sales in {area.name} in the last {SOLD_WINDOW_DAYS} days.
-              </p>
-            )}
-          </div>
-          <div className="min-w-0">
-            <div className="mb-6">
-              <h2 className="font-display-tight text-3xl font-medium text-ink">Local agents</h2>
-              <p className="mt-1 text-sm text-muted">Adams agents who work in {area.name}</p>
-            </div>
-            <AreaAgents agents={agents} areaName={area.name} />
-          </div>
-        </Container>
-      </section>
+            {localAgents}
+          </Container>
+        </section>
+      )}
 
       {/* CTA */}
       <section className="pb-8">
         <Container>
-          <AreaCta areaName={area.name} />
+          <AreaCta areaName={area.name} sell={hub?.sell} />
         </Container>
       </section>
 
       {/* More guides + notes */}
       <Container className="py-16">
         <div className="grid grid-cols-1 gap-10 border-t border-line pt-10 lg:grid-cols-2 lg:gap-16">
-          <div>
-            <nav aria-labelledby="more-guides-heading">
-              <h2
-                id="more-guides-heading"
-                className="text-xs font-semibold tracking-widest text-muted uppercase"
-              >
-                {siblings.length ? `More in ${regionLabel(area.region)}` : "More area guides"}
-              </h2>
-              <ul className="mt-4 flex flex-wrap gap-2">
-                {related.map((a) => (
-                  <li key={a.slug}>
-                    <Link
-                      href={areaHref(a)}
-                      className="flex h-10 items-center rounded-full border border-line bg-surface px-4 text-sm text-ink-soft transition-colors hover:border-line-strong hover:text-ink"
-                    >
-                      {a.name}
-                    </Link>
-                  </li>
-                ))}
-                <li>
-                  <Link
-                    href="/areas"
-                    className="flex h-10 items-center gap-1 rounded-full px-3 text-sm font-medium text-brand-700 hover:underline"
-                  >
-                    All guides <ArrowRight className="size-4" />
-                  </Link>
-                </li>
-              </ul>
-            </nav>
-            {nearby.length > 0 && (
-              <nav aria-labelledby="nearby-guides-heading" className="mt-8">
-                <h2
-                  id="nearby-guides-heading"
-                  className="text-xs font-semibold tracking-widest text-muted uppercase"
-                >
-                  {NEARBY_GUIDES_HEADING}
-                </h2>
-                <ul className="mt-4 flex flex-wrap gap-2">
-                  {nearby.map((a) => (
-                    <li key={a.slug}>
-                      <Link
-                        href={areaHref(a)}
-                        className="flex h-10 items-center rounded-full border border-line bg-surface px-4 text-sm text-ink-soft transition-colors hover:border-line-strong hover:text-ink"
-                      >
-                        {a.name}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </nav>
-            )}
-          </div>
+          {hub ? <HubNearby copy={hub} /> : <MoreGuides area={area} />}
           <div className="space-y-2 text-xs leading-relaxed text-muted">
             <p>
               Market figures are calculated when this page loads, from listings on this site that
               match {area.name}. Asking-price, price-per-square-foot and days-on-market medians
-              cover homes for sale now; sales cover the last {SOLD_WINDOW_DAYS} days. Figures from
-              only a few homes can shift quickly.
+              cover homes for sale now{hub ? "" : `; sales cover the last ${SOLD_WINDOW_DAYS} days`}
+              . Figures from only a few homes can shift quickly.
             </p>
             <p>
               Area descriptions cover places and amenities, never the people who live there.{" "}
@@ -372,7 +351,79 @@ export default async function AreaGuidePage(props: PageProps<"/areas/[slug]">) {
           </div>
         </div>
       </Container>
+
+      {hub && <CallBar />}
     </>
+  );
+}
+
+/** Links from a guide outside the corridor: the others in its region, then the nearest in any. */
+function MoreGuides({ area }: { area: Area }) {
+  const siblings = areas.filter((a) => a.region === area.region && a.slug !== area.slug);
+  // A region of one links a few guides from every other region instead.
+  const related = siblings.length
+    ? siblings
+    : areaRegions.flatMap((r) =>
+        areas.filter((a) => a.region === r.id && a.slug !== area.slug).slice(0, 3),
+      );
+  const nearby = nearbyAreas(
+    area,
+    areas,
+    related.map((a) => a.slug),
+  );
+  return (
+    <div>
+      <nav aria-labelledby="more-guides-heading">
+        <h2
+          id="more-guides-heading"
+          className="text-xs font-semibold tracking-widest text-muted uppercase"
+        >
+          {siblings.length ? `More in ${regionLabel(area.region)}` : "More area guides"}
+        </h2>
+        <ul className="mt-4 flex flex-wrap gap-2">
+          {related.map((a) => (
+            <li key={a.slug}>
+              <Link
+                href={areaHref(a)}
+                className="flex h-10 items-center rounded-full border border-line bg-surface px-4 text-sm text-ink-soft transition-colors hover:border-line-strong hover:text-ink"
+              >
+                {a.name}
+              </Link>
+            </li>
+          ))}
+          <li>
+            <Link
+              href="/areas"
+              className="flex h-10 items-center gap-1 rounded-full px-3 text-sm font-medium text-brand-700 hover:underline"
+            >
+              All guides <ArrowRight className="size-4" />
+            </Link>
+          </li>
+        </ul>
+      </nav>
+      {nearby.length > 0 && (
+        <nav aria-labelledby="nearby-guides-heading" className="mt-8">
+          <h2
+            id="nearby-guides-heading"
+            className="text-xs font-semibold tracking-widest text-muted uppercase"
+          >
+            {NEARBY_GUIDES_HEADING}
+          </h2>
+          <ul className="mt-4 flex flex-wrap gap-2">
+            {nearby.map((a) => (
+              <li key={a.slug}>
+                <Link
+                  href={areaHref(a)}
+                  className="flex h-10 items-center rounded-full border border-line bg-surface px-4 text-sm text-ink-soft transition-colors hover:border-line-strong hover:text-ink"
+                >
+                  {a.name}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
+    </div>
   );
 }
 

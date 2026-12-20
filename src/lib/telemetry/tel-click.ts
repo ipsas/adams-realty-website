@@ -17,6 +17,7 @@ export const PAGE_CLASSES = [
   "listing",
   "seller",
   "search",
+  "guide",
   "contact",
   "about",
   "agents",

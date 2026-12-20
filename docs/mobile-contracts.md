@@ -22,8 +22,9 @@ lead-owned: packages do not edit it.
 
 ## Chrome markers
 
-`TabBar` returns `null` until WP2. The call bars (`CallBar` on facet, school and
-/sell pages, `ListingCtaBar` on a listing) are the only users so far; on every
+`TabBar` returns `null` until WP2. The call bars (`CallBar` on facet, school,
+guide and /sell pages and the corridor's area hubs, `ListingCtaBar` on a
+listing) are the only users so far; on every
 other page both bottom variables are 0.
 
 - `data-own-chrome~="top"` hides the header on phones and zeroes

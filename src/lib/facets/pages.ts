@@ -43,13 +43,25 @@ function schoolPlaces({ facet, places }: IndexedFacet): CorridorSlug[] {
   return (enough.length ? enough : places.filter((p) => p.count > 0)).map((p) => p.place);
 }
 
+/** Hall County's guide links every school with a home there, the most homes first. */
+function hallCountySchools(indexed: readonly IndexedFacet[]): IndexedFacet[] {
+  const homes = (i: IndexedFacet) => i.places.find((p) => p.place === "hall-county")?.count ?? 0;
+  return indexed
+    .filter((i) => i.facet.kind === "school" && homes(i) > 0)
+    .sort((a, b) => homes(b) - homes(a));
+}
+
 /** What a guide links to: its place's feature pages, and the schools of homes in it. */
 export function guideLinks(indexed: readonly IndexedFacet[], place: CorridorSlug) {
+  const schools =
+    place === "hall-county"
+      ? hallCountySchools(indexed)
+      : indexed.filter((i) => schoolPlaces(i).includes(place));
   return {
     features: indexed
       .filter(({ facet }) => facet.kind === "feature" && facet.place === place)
       .map(link),
-    schools: indexed.filter((i) => schoolPlaces(i).includes(place)).map(link),
+    schools: schools.map(link),
   };
 }
 
@@ -93,6 +105,11 @@ export function landingPages(indexed: readonly Pick<IndexedFacet, "facet">[]): P
 /** The landing pages search engines may index now, for /homes's JSON-LD. */
 export async function getLandingPages(): Promise<PageRef[]> {
   return landingPages(await linkable());
+}
+
+/** The paths of the facet pages search engines may index now; none if they can't be loaded. */
+export async function getIndexedPaths(): Promise<ReadonlySet<string>> {
+  return new Set((await linkable()).map((i) => i.facet.path));
 }
 
 export async function getGuideLinks(place: CorridorSlug) {

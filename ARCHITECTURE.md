@@ -208,6 +208,20 @@ Listings cover all of Georgia; statements about the firm stay true to Northeast 
     or state changed. Otherwise the page is 200 with `noindex, follow`, out of the sitemaps and
     unlinked. Any query string is `noindex, follow` with the clean URL as canonical. Without the
     table (a build before its migration) the live count alone decides.
+- **The corridor's hubs** (`/areas/{place}`, `src/config/hub-copy.ts`) open with the live count in
+  the H1 and a one-sentence answer, link their facet and school pages, their neighbors
+  (`NEARBY`) and their seller page, and have the phone's call bar. They show no past sales, only
+  active figures (`MarketSnapshot activeOnly`): the site holds the firm's own sales, not the
+  market's. The other guides keep their sales figures and links.
+- **Seller pages** (`/sell/{place}`, `src/config/sell-copy.ts`) cover the same nine places: the live
+  count and median list price, the newest listings, and one call to action. No form, no past sales.
+  With no active homes, or no median list price, the page names no price, is `noindex, follow` and
+  leaves the sitemap and the llms files. All of them read one snapshot (`src/lib/sell/snapshot.ts`),
+  so they can't disagree.
+- **Guides** (`/guides`, `/guides/{slug}`, `src/config/guides.ts`) are six buyer guides with no live
+  figures. `resolveGuide` (`src/lib/guides/resolve.ts`) drops links to facet and school pages that
+  aren't indexable right now, and any group left empty. The page and its `FAQPage` JSON-LD both
+  come from that result, so the schema is the page's words.
 - **Other towns are data, never a list in code.** The footer's Places column (6) is
   `getTopCities`, the cities with the most homes for sale; "See all towns" opens `/places`,
   every city with homes for sale grouped by county (`getPlacesIndex`, shaped by
@@ -528,17 +542,23 @@ contact, agent, listing report, valuation, sign-up, saved searches):
       the landing pages instead (`getLandingPages`: the nine guides, then the facet pages indexable
       right now), never listings.
     - `BreadcrumbList` on every indexable page but the home page.
+    - A guide is an `Article` by the firm plus a `FAQPage` of its question headings.
   - **What's indexed:** the firm's pages, `/homes`, agents, the corridor's guides, their facet
-    pages with enough homes, and live corridor listings (`src/lib/listings/indexing.ts`; `LISTINGS_INDEXING=none` switches
+    pages with enough homes, their seller pages, the buyer guides, and live corridor listings (`src/lib/listings/indexing.ts`; `LISTINGS_INDEXING=none` switches
     listings off). See "Coverage and the firm's area" → the corridor.
   - **Sitemaps** (`src/lib/seo/sitemaps.ts`): `/sitemap.xml` is an index of one file per class
     of page, `/sitemaps/{pages,areas,facets,schools,sell,guides}.xml` (facets and schools
-    hold the facet pages indexable right now; guides is empty until there are any), and of the corridor's listings at
+    hold the facet pages indexable right now; sell holds `/sell` and the seller pages with homes
+    for sale; guides holds `/guides` and the six guides), and of the corridor's listings at
     `/homes/sitemap/<id>.xml`, 12 fixed chunks of up to 10,000 URLs of which only the ones with
     listings are listed (an empty one is a 404). Each `<lastmod>` is a real copy or feed date,
     or left out. No build needs a database (`sitemap-build.test.ts` fails if a sitemap or robots
     imports it); with the database down they answer with what they can, uncached.
     `/areas/sitemap.xml` is the old address of `/sitemaps/areas.xml`.
+  - **`/llms.txt` and `/llms-full.txt`** (`src/lib/seo/llms.ts`) describe the firm and list the same
+    indexable pages for AI assistants; the full one adds each page's direct answer. They are built
+    per request like the sitemaps, and never name Royston or Franklin County, so they give no
+    office address.
   - **`robots.txt`** names the search and AI crawlers we welcome and gives them the same rules as
     `*`: everything but the private pages, `/homes?…` and `?sort=`/`?page=` variants. It lists
     `/sitemap.xml` only.
@@ -557,8 +577,9 @@ contact, agent, listing report, valuation, sign-up, saved searches):
   - `noindex` on map-bounded and paginated search variants.
   - **Demo-data mode** (`src/lib/demo-mode.ts`): while the site shows the sample listings
     (which agent pages list too), `proxy.ts` sends `X-Robots-Tag: noindex, nofollow` on
-    `/homes`, `/areas`, `/schools`, `/places` and `/agents` (and everything under them), `robots.txt`
-    disallows them, and the sitemaps leave them out. `DEMO_DATA_MODE=on|off`;
+    `/homes`, `/areas`, `/schools`, `/places` and `/agents` (and everything under them) and on
+    `/sell/{place}` (not `/sell`), `robots.txt`
+    disallows them, and the sitemaps and llms files leave them out. `DEMO_DATA_MODE=on|off`;
     unset, it follows `SEED_DEMO_DATA` (ON wherever the build loads demo data). Switched
     off on launch day (HANDOFF.md, launch checklist).
   - **Preview gate** (`src/lib/preview-gate.ts`, the proxy's first step): while

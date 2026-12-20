@@ -1,5 +1,7 @@
 import type { Area } from "@/config/areas";
 import type { Facet } from "@/config/facets";
+import type { Guide } from "@/config/guides";
+import type { SellCopy } from "@/config/sell-copy";
 import { env } from "@/lib/env";
 import {
   type AgentProfile,
@@ -9,11 +11,14 @@ import {
   areasCollectionJsonLd,
   breadcrumbJsonLd,
   facetJsonLd,
+  guideJsonLd,
+  guidesCollectionJsonLd,
   homesCollectionJsonLd,
   type ListedHome,
   organizationJsonLd,
   type PageRef,
   sellPageJsonLd,
+  sellPlaceJsonLd,
   serializeJsonLd,
   websiteJsonLd,
 } from "@/lib/json-ld";
@@ -55,6 +60,27 @@ export function AgentsCollectionJsonLd({ agents }: { agents: readonly { slug: st
 /** /sell as a schema.org WebPage with its breadcrumbs and the firm's selling Service (/sell). */
 export function SellJsonLd() {
   return <JsonLd data={sellPageJsonLd(env.NEXT_PUBLIC_SITE_URL)} />;
+}
+
+/** A seller page as a schema.org WebPage with its breadcrumbs and the free market analysis (/sell/[slug]). */
+export function SellPlaceJsonLd({ path, copy }: { path: string; copy: SellCopy }) {
+  return <JsonLd data={sellPlaceJsonLd(path, copy, env.NEXT_PUBLIC_SITE_URL)} />;
+}
+
+/** The buyer guides as a schema.org CollectionPage (/guides). */
+export function GuidesCollectionJsonLd({
+  name,
+  guides,
+}: {
+  name: string;
+  guides: readonly Guide[];
+}) {
+  return <JsonLd data={guidesCollectionJsonLd(name, guides, env.NEXT_PUBLIC_SITE_URL)} />;
+}
+
+/** A buyer guide as a schema.org Article with its breadcrumbs and questions (/guides/[slug]). */
+export function GuideJsonLd({ guide }: { guide: Guide }) {
+  return <JsonLd data={guideJsonLd(guide, env.NEXT_PUBLIC_SITE_URL)} />;
 }
 
 /** The area guides hub as a schema.org CollectionPage listing each guide's URL and name (/areas). */

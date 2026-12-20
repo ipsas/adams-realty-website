@@ -2,17 +2,20 @@ import type { MetadataRoute } from "next";
 import { corridorAreas } from "@/config/corridor";
 import { COPY_UPDATED } from "@/config/facet-copy";
 import type { Facet } from "@/config/facets";
+import { guides as buyerGuides, GUIDES_UPDATED } from "@/config/guides";
 import { emptyStats, guideLastmod, latestLastmod, type AreaSummary } from "@/lib/areas/stats";
 import { demoDataMode } from "@/lib/demo-mode";
 import { env } from "@/lib/env";
+import { guideHref } from "@/lib/guides/resolve";
 import { listingIndexingMode } from "@/lib/listings/indexing";
 import { listingSitemapUrl } from "@/lib/listings/sitemap-chunks";
-import { describeError } from "@/lib/mls/write-errors";
+import { loadOrNull } from "./load";
 
 /**
  * What the sitemaps hold. /sitemap.xml is an index of one file per class of page
  * (/sitemaps/<class>.xml) and the listing chunks (/homes/sitemap/<id>.xml). Only pages we
- * want indexed are in one: no noindex guide, /places or listing outside the corridor.
+ * want indexed are in one: no noindex guide, /places, listing outside the corridor or seller
+ * page of a place with nothing for sale.
  *
  * Every <lastmod> is a real date (a page's copy date, or when the MLS data it shows last
  * changed); a page without one has none. Loads without a database, which is imported only
@@ -37,14 +40,7 @@ const SELL_UPDATED = "2026-12-19";
 /** The date the /areas hub's own copy or markup last changed: its lastmod is never earlier. */
 export const AREAS_HUB_UPDATED = "2026-12-19";
 
-async function load<T>(what: string, query: () => Promise<T>): Promise<T | null> {
-  try {
-    return await query();
-  } catch (err) {
-    console.error(`sitemap: couldn't load ${what}: ${describeError(err)}`);
-    return null;
-  }
-}
+const load = <T>(what: string, query: () => Promise<T>) => loadOrNull(`sitemap: ${what}`, query);
 
 /** The firm's own pages, /homes and the agents. Not /places, which is noindex, nor /sell (its own file). */
 async function pages(): Promise<SitemapFile> {
@@ -143,21 +139,50 @@ async function facetPages(kind: Facet["kind"]): Promise<SitemapFile> {
   };
 }
 
-/** /sell, and the /sell/{place} pages once there are any. */
+/**
+ * /sell, and the seller pages of the places with homes for sale (src/lib/sell/snapshot.ts), each
+ * dated by the later of its copy's last change and its listings'.
+ */
 async function sell(): Promise<SitemapFile> {
-  return whole([
-    {
-      url: `${env.NEXT_PUBLIC_SITE_URL}/sell`,
-      lastModified: SELL_UPDATED,
-      changeFrequency: "monthly",
-      priority: 0.6,
-    },
-  ]);
+  const base = env.NEXT_PUBLIC_SITE_URL;
+  const firmPage: MetadataRoute.Sitemap[number] = {
+    url: `${base}/sell`,
+    lastModified: SELL_UPDATED,
+    changeFrequency: "monthly",
+    priority: 0.6,
+  };
+  // Demo data: the places' pages show sample listings.
+  if (demoDataMode()) return whole([firmPage]);
+  const snapshots = await load("the seller pages", async () => {
+    const { getSellSnapshots } = await import("@/lib/sell/snapshot");
+    return getSellSnapshots();
+  });
+  return {
+    entries: [
+      firmPage,
+      ...(snapshots ?? [])
+        .filter((s) => s.indexable)
+        .map((s) => ({
+          url: `${base}/sell/${s.slug}`,
+          lastModified: s.lastModified,
+          changeFrequency: "daily" as const,
+          priority: 0.6,
+        })),
+    ],
+    complete: snapshots !== null,
+  };
 }
 
-/** /guides/{slug}: none yet. */
+/** /guides and the buyer guides, dated by their copy: they show no listing data. */
 async function guides(): Promise<SitemapFile> {
-  return whole([]);
+  return whole(
+    ["/guides", ...buyerGuides.map(guideHref)].map((path) => ({
+      url: `${env.NEXT_PUBLIC_SITE_URL}${path}`,
+      lastModified: GUIDES_UPDATED,
+      changeFrequency: "monthly",
+      priority: 0.6,
+    })),
+  );
 }
 
 const BUILDERS: Record<SitemapClass, () => Promise<SitemapFile>> = {
@@ -184,7 +209,7 @@ export function sitemapFile(name: SitemapClass): Promise<SitemapFile> {
 export async function sitemapIndex(): Promise<SitemapFile> {
   const base = env.NEXT_PUBLIC_SITE_URL;
   const demo = demoDataMode();
-  const classes = demo ? (["pages", "sell"] as const) : SITEMAP_CLASSES;
+  const classes = demo ? (["pages", "sell", "guides"] as const) : SITEMAP_CLASSES;
   const [files, chunks] = await Promise.all([
     Promise.all(classes.map(sitemapFile)),
     demo || listingIndexingMode() === "none"

@@ -309,6 +309,7 @@ function FullscreenBody({ onOpenNested }: { onOpenNested: () => void }) {
         >
           This page with ?navigated=1
         </a>
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- navigateFromDialog does the navigating */}
         <a
           href="/sell"
           data-testid="dialog-nav-sell"

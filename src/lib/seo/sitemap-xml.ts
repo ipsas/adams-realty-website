@@ -50,14 +50,25 @@ export function sitemapIndexXml(
   return `${DECLARATION}\n<sitemapindex xmlns="${XMLNS}">\n${items.join("")}</sitemapindex>\n`;
 }
 
-/** The response; `cacheable: false` for one that mustn't outlive this request (partial, or behind the preview gate). */
-export function xmlResponse(xml: string, { cacheable }: { cacheable: boolean }): Response {
-  return new Response(xml, {
+type Cacheable = {
+  /** False for a response that mustn't outlive this request (partial, or behind the preview gate). */
+  cacheable: boolean;
+};
+
+function fileResponse(body: string, type: string, { cacheable }: Cacheable): Response {
+  return new Response(body, {
     headers: {
-      "Content-Type": "application/xml; charset=utf-8",
+      "Content-Type": `${type}; charset=utf-8`,
       "Cache-Control": cacheable
         ? `public, max-age=0, s-maxage=${EDGE_SECONDS}`
         : "private, no-store",
     },
   });
 }
+
+export const xmlResponse = (xml: string, options: Cacheable) =>
+  fileResponse(xml, "application/xml", options);
+
+/** For /llms.txt and /llms-full.txt, which list the same pages. */
+export const textResponse = (text: string, options: Cacheable) =>
+  fileResponse(text, "text/plain", options);

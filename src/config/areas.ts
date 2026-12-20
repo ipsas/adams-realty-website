@@ -85,7 +85,7 @@ export const areas: Area[] = [
   // ── Hall & Gwinnett ────────────────────────────────────────────────────────
   {
     slug: "gainesville",
-    updated: "2026-10-23",
+    updated: "2026-12-19",
     name: "Gainesville",
     city: "Gainesville",
     counties: ["Hall"],
@@ -102,7 +102,7 @@ export const areas: Area[] = [
   },
   {
     slug: "oakwood",
-    updated: "2026-10-23",
+    updated: "2026-12-19",
     name: "Oakwood",
     city: "Oakwood",
     counties: ["Hall"],
@@ -121,7 +121,7 @@ export const areas: Area[] = [
   },
   {
     slug: "flowery-branch",
-    updated: "2026-10-23",
+    updated: "2026-12-19",
     name: "Flowery Branch",
     city: "Flowery Branch",
     counties: ["Hall"],
@@ -138,7 +138,7 @@ export const areas: Area[] = [
   },
   {
     slug: "lake-lanier",
-    updated: "2026-10-23",
+    updated: "2026-12-19",
     name: "Lake Lanier",
     city: "Gainesville",
     counties: ["Hall", "Forsyth", "Gwinnett", "Dawson", "Lumpkin"],
@@ -158,7 +158,7 @@ export const areas: Area[] = [
   },
   {
     slug: "buford",
-    updated: "2026-10-23",
+    updated: "2026-12-19",
     name: "Buford",
     city: "Buford",
     counties: ["Gwinnett", "Hall"],
@@ -175,7 +175,7 @@ export const areas: Area[] = [
   },
   {
     slug: "sugar-hill",
-    updated: "2026-10-23",
+    updated: "2026-12-19",
     name: "Sugar Hill",
     city: "Sugar Hill",
     counties: ["Gwinnett"],
@@ -195,7 +195,7 @@ export const areas: Area[] = [
   },
   {
     slug: "dacula",
-    updated: "2026-10-23",
+    updated: "2026-12-19",
     name: "Dacula",
     city: "Dacula",
     counties: ["Gwinnett"],
@@ -211,7 +211,7 @@ export const areas: Area[] = [
   },
   {
     slug: "braselton",
-    updated: "2026-10-23",
+    updated: "2026-12-19",
     name: "Braselton",
     city: "Braselton",
     counties: ["Jackson", "Gwinnett", "Hall", "Barrow"],

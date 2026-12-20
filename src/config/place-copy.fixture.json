@@ -1,0 +1,685 @@
+{
+  "hubs": [
+    {
+      "slug": "hall-county",
+      "title": "Hall County, GA Homes for Sale & Area Guide | Adams Realty",
+      "h1": [
+        "{count} Homes for Sale in Hall County, GA",
+        "{count} Home for Sale in Hall County, GA"
+      ],
+      "description": "Homes for sale in Hall County, GA: homes, land and lake property, with listings by city, acreage and school zone. Call Adams Realty (706) 246-0053.",
+      "answer": [
+        "Adams Realty shows {count} active homes for sale in Hall County, GA, updated {refreshDate}, and you can call (706) 246-0053 to ask about any of them. Browse by city, by lot size from 1 to 10+ acres, or by high school attendance zone, or call the office for help narrowing your search.",
+        "Adams Realty shows {count} active home for sale in Hall County, GA, updated {refreshDate}, and you can call (706) 246-0053 to ask about it. You can also browse Hall County by city, by lot size or by high school attendance zone, or call the office to ask about homes coming to market."
+      ],
+      "featureIntro": "Looking for something specific? These pages list Hall County homes by feature or by high school attendance zone.",
+      "nearbyIntro": "Browse homes for sale in nearby places along I-985 and I-85.",
+      "nearby": [
+        {
+          "label": "Gainesville, GA homes for sale",
+          "href": "/areas/gainesville"
+        },
+        {
+          "label": "Flowery Branch, GA homes for sale",
+          "href": "/areas/flowery-branch"
+        },
+        {
+          "label": "Oakwood, GA homes for sale",
+          "href": "/areas/oakwood"
+        },
+        {
+          "label": "Lake Lanier homes for sale",
+          "href": "/areas/lake-lanier"
+        },
+        {
+          "label": "Buford, GA homes for sale",
+          "href": "/areas/buford"
+        },
+        {
+          "label": "Braselton, GA homes for sale",
+          "href": "/areas/braselton"
+        }
+      ],
+      "sell": {
+        "label": "Selling a home in Hall County",
+        "href": "/sell/hall-county"
+      }
+    },
+    {
+      "slug": "gainesville",
+      "title": "Gainesville, GA Homes for Sale & Area Guide | Adams Realty",
+      "h1": [
+        "{count} Homes for Sale in Gainesville, GA",
+        "{count} Home for Sale in Gainesville, GA"
+      ],
+      "description": "Homes for sale in Gainesville, GA: the Hall County seat on Lake Lanier, with homes by feature and school zone. Call Adams Realty (706) 246-0053.",
+      "answer": [
+        "Adams Realty shows {count} active homes for sale in Gainesville, GA, updated {refreshDate}, and you can call (706) 246-0053 to ask about any of them. Narrow the list by feature, such as primary on main, no HOA or acreage, or by high school attendance zone, or call the office for help with your search.",
+        "Adams Realty shows {count} active home for sale in Gainesville, GA, updated {refreshDate}, and you can call (706) 246-0053 to ask about it. You can also browse by feature, such as primary on main, no HOA or acreage, or by high school attendance zone, or call the office for help with your search."
+      ],
+      "featureIntro": "Looking for something specific? These pages list Gainesville homes by feature or by high school attendance zone.",
+      "nearbyIntro": "Browse homes for sale in nearby places along I-985 and I-85.",
+      "nearby": [
+        {
+          "label": "Oakwood, GA homes for sale",
+          "href": "/areas/oakwood"
+        },
+        {
+          "label": "Flowery Branch, GA homes for sale",
+          "href": "/areas/flowery-branch"
+        },
+        {
+          "label": "Lake Lanier homes for sale",
+          "href": "/areas/lake-lanier"
+        },
+        {
+          "label": "Hall County, GA homes for sale",
+          "href": "/areas/hall-county"
+        },
+        {
+          "label": "Buford, GA homes for sale",
+          "href": "/areas/buford"
+        }
+      ],
+      "sell": {
+        "label": "Selling a home in Gainesville",
+        "href": "/sell/gainesville"
+      }
+    },
+    {
+      "slug": "flowery-branch",
+      "title": "Flowery Branch, GA Homes for Sale & Guide | Adams Realty",
+      "h1": [
+        "{count} Homes for Sale in Flowery Branch, GA",
+        "{count} Home for Sale in Flowery Branch, GA"
+      ],
+      "description": "Homes for sale in Flowery Branch, GA: a Hall County city on Lake Lanier and I-985, with homes by feature and school zone. Call Adams Realty (706) 246-0053.",
+      "answer": [
+        "Adams Realty shows {count} active homes for sale in Flowery Branch, GA, updated {refreshDate}, and you can call (706) 246-0053 to ask about any of them. Narrow the list by feature, such as primary on main, no HOA or acreage, or by high school attendance zone, or call the office for help with your search.",
+        "Adams Realty shows {count} active home for sale in Flowery Branch, GA, updated {refreshDate}, and you can call (706) 246-0053 to ask about it. You can also browse by feature, such as primary on main, no HOA or acreage, or by high school attendance zone, or call the office for help with your search."
+      ],
+      "featureIntro": "Looking for something specific? These pages list Flowery Branch homes by feature or by high school attendance zone.",
+      "nearbyIntro": "Browse homes for sale in nearby places along I-985 and I-85.",
+      "nearby": [
+        {
+          "label": "Oakwood, GA homes for sale",
+          "href": "/areas/oakwood"
+        },
+        {
+          "label": "Gainesville, GA homes for sale",
+          "href": "/areas/gainesville"
+        },
+        {
+          "label": "Buford, GA homes for sale",
+          "href": "/areas/buford"
+        },
+        {
+          "label": "Lake Lanier homes for sale",
+          "href": "/areas/lake-lanier"
+        },
+        {
+          "label": "Hall County, GA homes for sale",
+          "href": "/areas/hall-county"
+        }
+      ],
+      "sell": {
+        "label": "Selling a home in Flowery Branch",
+        "href": "/sell/flowery-branch"
+      }
+    },
+    {
+      "slug": "oakwood",
+      "title": "Oakwood, GA Homes for Sale & Area Guide | Adams Realty",
+      "h1": ["{count} Homes for Sale in Oakwood, GA", "{count} Home for Sale in Oakwood, GA"],
+      "description": "Homes for sale in Oakwood, GA: a Hall County city on I-985, with homes by feature and school zone. Call Adams Realty (706) 246-0053.",
+      "answer": [
+        "Adams Realty shows {count} active homes for sale in Oakwood, GA, updated {refreshDate}, and you can call (706) 246-0053 to ask about any of them. Narrow the list by feature, such as primary on main, no HOA or lot size, or by high school attendance zone, or call the office for help with your search.",
+        "Adams Realty shows {count} active home for sale in Oakwood, GA, updated {refreshDate}, and you can call (706) 246-0053 to ask about it. You can also browse by feature, such as primary on main, no HOA or lot size, or by high school attendance zone, or call the office for help with your search."
+      ],
+      "featureIntro": "Looking for something specific? These pages list Oakwood homes by feature or by high school attendance zone.",
+      "nearbyIntro": "Browse homes for sale in nearby places along I-985 and I-85.",
+      "nearby": [
+        {
+          "label": "Gainesville, GA homes for sale",
+          "href": "/areas/gainesville"
+        },
+        {
+          "label": "Flowery Branch, GA homes for sale",
+          "href": "/areas/flowery-branch"
+        },
+        {
+          "label": "Hall County, GA homes for sale",
+          "href": "/areas/hall-county"
+        },
+        {
+          "label": "Lake Lanier homes for sale",
+          "href": "/areas/lake-lanier"
+        }
+      ],
+      "sell": {
+        "label": "Selling a home in Oakwood",
+        "href": "/sell/oakwood"
+      }
+    },
+    {
+      "slug": "buford",
+      "title": "Buford, GA Homes for Sale & Area Guide | Adams Realty",
+      "h1": ["{count} Homes for Sale in Buford, GA", "{count} Home for Sale in Buford, GA"],
+      "description": "Homes for sale in Buford, GA: a city in Gwinnett and Hall counties, with homes by feature and school zone. Call Adams Realty (706) 246-0053.",
+      "answer": [
+        "Adams Realty shows {count} active homes for sale in Buford, GA, updated {refreshDate}, and you can call (706) 246-0053 to ask about any of them. Narrow the list by feature, such as primary on main, no HOA or acreage, or by high school attendance zone, or call the office for help with your search.",
+        "Adams Realty shows {count} active home for sale in Buford, GA, updated {refreshDate}, and you can call (706) 246-0053 to ask about it. You can also browse by feature, such as primary on main, no HOA or acreage, or by high school attendance zone, or call the office for help with your search."
+      ],
+      "featureIntro": "Looking for something specific? These pages list Buford homes by feature or by high school attendance zone.",
+      "nearbyIntro": "Browse homes for sale in nearby places along I-985 and I-85.",
+      "nearby": [
+        {
+          "label": "Sugar Hill, GA homes for sale",
+          "href": "/areas/sugar-hill"
+        },
+        {
+          "label": "Flowery Branch, GA homes for sale",
+          "href": "/areas/flowery-branch"
+        },
+        {
+          "label": "Lake Lanier homes for sale",
+          "href": "/areas/lake-lanier"
+        },
+        {
+          "label": "Dacula, GA homes for sale",
+          "href": "/areas/dacula"
+        },
+        {
+          "label": "Braselton, GA homes for sale",
+          "href": "/areas/braselton"
+        }
+      ],
+      "sell": {
+        "label": "Selling a home in Buford",
+        "href": "/sell/buford"
+      }
+    },
+    {
+      "slug": "sugar-hill",
+      "title": "Sugar Hill, GA Homes for Sale & Area Guide | Adams Realty",
+      "h1": ["{count} Homes for Sale in Sugar Hill, GA", "{count} Home for Sale in Sugar Hill, GA"],
+      "description": "Homes for sale in Sugar Hill, GA: a city in northern Gwinnett County, with homes by feature and school zone. Call Adams Realty (706) 246-0053.",
+      "answer": [
+        "Adams Realty shows {count} active homes for sale in Sugar Hill, GA, updated {refreshDate}, and you can call (706) 246-0053 to ask about any of them. Narrow the list by feature, such as primary on main, no HOA or lot size, or by high school attendance zone, or call the office for help with your search.",
+        "Adams Realty shows {count} active home for sale in Sugar Hill, GA, updated {refreshDate}, and you can call (706) 246-0053 to ask about it. You can also browse by feature, such as primary on main, no HOA or lot size, or by high school attendance zone, or call the office for help with your search."
+      ],
+      "featureIntro": "Looking for something specific? These pages list Sugar Hill homes by feature or by high school attendance zone.",
+      "nearbyIntro": "Browse homes for sale in nearby places along I-985 and I-85.",
+      "nearby": [
+        {
+          "label": "Buford, GA homes for sale",
+          "href": "/areas/buford"
+        },
+        {
+          "label": "Lake Lanier homes for sale",
+          "href": "/areas/lake-lanier"
+        },
+        {
+          "label": "Flowery Branch, GA homes for sale",
+          "href": "/areas/flowery-branch"
+        },
+        {
+          "label": "Dacula, GA homes for sale",
+          "href": "/areas/dacula"
+        }
+      ],
+      "sell": {
+        "label": "Selling a home in Sugar Hill",
+        "href": "/sell/sugar-hill"
+      }
+    },
+    {
+      "slug": "braselton",
+      "title": "Braselton, GA Homes for Sale & Area Guide | Adams Realty",
+      "h1": ["{count} Homes for Sale in Braselton, GA", "{count} Home for Sale in Braselton, GA"],
+      "description": "Homes for sale in Braselton, GA: a town across four counties, with homes by feature and school zone. Call Adams Realty (706) 246-0053.",
+      "answer": [
+        "Adams Realty shows {count} active homes for sale in Braselton, GA, updated {refreshDate}, and you can call (706) 246-0053 to ask about any of them. Narrow the list by feature, such as primary on main, no HOA or acreage, or by high school attendance zone, or call the office for help with your search.",
+        "Adams Realty shows {count} active home for sale in Braselton, GA, updated {refreshDate}, and you can call (706) 246-0053 to ask about it. You can also browse by feature, such as primary on main, no HOA or acreage, or by high school attendance zone, or call the office for help with your search."
+      ],
+      "featureIntro": "Looking for something specific? These pages list Braselton homes by feature or by high school attendance zone.",
+      "nearbyIntro": "Browse homes for sale in nearby places along I-985 and I-85.",
+      "nearby": [
+        {
+          "label": "Dacula, GA homes for sale",
+          "href": "/areas/dacula"
+        },
+        {
+          "label": "Buford, GA homes for sale",
+          "href": "/areas/buford"
+        },
+        {
+          "label": "Flowery Branch, GA homes for sale",
+          "href": "/areas/flowery-branch"
+        },
+        {
+          "label": "Hall County, GA homes for sale",
+          "href": "/areas/hall-county"
+        }
+      ],
+      "sell": {
+        "label": "Selling a home in Braselton",
+        "href": "/sell/braselton"
+      }
+    },
+    {
+      "slug": "dacula",
+      "title": "Dacula, GA Homes for Sale & Area Guide | Adams Realty",
+      "h1": ["{count} Homes for Sale in Dacula, GA", "{count} Home for Sale in Dacula, GA"],
+      "description": "Homes for sale in Dacula, GA: a city in eastern Gwinnett County, with homes by feature and school zone. Call Adams Realty (706) 246-0053.",
+      "answer": [
+        "Adams Realty shows {count} active homes for sale in Dacula, GA, updated {refreshDate}, and you can call (706) 246-0053 to ask about any of them. Narrow the list by feature, such as primary on main, no HOA or acreage, or by high school attendance zone, or call the office for help with your search.",
+        "Adams Realty shows {count} active home for sale in Dacula, GA, updated {refreshDate}, and you can call (706) 246-0053 to ask about it. You can also browse by feature, such as primary on main, no HOA or acreage, or by high school attendance zone, or call the office for help with your search."
+      ],
+      "featureIntro": "Looking for something specific? These pages list Dacula homes by feature or by high school attendance zone.",
+      "nearbyIntro": "Browse homes for sale in nearby places along I-985 and I-85.",
+      "nearby": [
+        {
+          "label": "Braselton, GA homes for sale",
+          "href": "/areas/braselton"
+        },
+        {
+          "label": "Buford, GA homes for sale",
+          "href": "/areas/buford"
+        },
+        {
+          "label": "Sugar Hill, GA homes for sale",
+          "href": "/areas/sugar-hill"
+        }
+      ],
+      "sell": {
+        "label": "Selling a home in Dacula",
+        "href": "/sell/dacula"
+      }
+    },
+    {
+      "slug": "lake-lanier",
+      "title": "Lake Lanier Homes for Sale & Area Guide | Adams Realty",
+      "h1": ["{count} Homes for Sale on Lake Lanier", "{count} Home for Sale on Lake Lanier"],
+      "description": "Lake Lanier homes for sale: listings the MLS marks on Lake Lanier, with homes by feature and school zone. Call Adams Realty (706) 246-0053.",
+      "answer": [
+        "Adams Realty shows {count} active homes for sale on Lake Lanier, updated {refreshDate}, and you can call (706) 246-0053 to ask about any of them. Narrow the list by feature, such as primary on main, no HOA or acreage, or by high school attendance zone, and check each listing for water frontage.",
+        "Adams Realty shows {count} active home for sale on Lake Lanier, updated {refreshDate}, and you can call (706) 246-0053 to ask about it. You can also browse by feature, such as primary on main, no HOA or acreage, or by high school attendance zone, and check each listing for water frontage."
+      ],
+      "featureIntro": "Looking for something specific? These pages list Lake Lanier homes by feature or by high school attendance zone.",
+      "nearbyIntro": "Browse homes for sale in nearby places along I-985 and I-85.",
+      "nearby": [
+        {
+          "label": "Gainesville, GA homes for sale",
+          "href": "/areas/gainesville"
+        },
+        {
+          "label": "Flowery Branch, GA homes for sale",
+          "href": "/areas/flowery-branch"
+        },
+        {
+          "label": "Buford, GA homes for sale",
+          "href": "/areas/buford"
+        },
+        {
+          "label": "Sugar Hill, GA homes for sale",
+          "href": "/areas/sugar-hill"
+        },
+        {
+          "label": "Hall County, GA homes for sale",
+          "href": "/areas/hall-county"
+        }
+      ],
+      "sell": {
+        "label": "Selling a Lake Lanier home",
+        "href": "/sell/lake-lanier"
+      }
+    }
+  ],
+  "sells": [
+    {
+      "slug": "gainesville",
+      "title": "Sell Your Home in Gainesville, GA | Adams Realty",
+      "h1": "Sell Your Home in Gainesville, GA",
+      "description": "Selling in Gainesville, GA? Get a comparative market analysis from an Adams Realty agent. Call Adams Realty (706) 246-0053.",
+      "answer": [
+        "Adams Realty can help you sell in Gainesville, GA: there are {count} active homes for sale there with a median list price of {medianListPrice}, updated {refreshDate}, and you can call (706) 246-0053 for a comparative market analysis. An agent can compare your home with those listings and with recent comparable sales to help you set a price.",
+        "Adams Realty can help you sell in Gainesville, GA: there is {count} active home for sale there with a median list price of {medianListPrice}, updated {refreshDate}, and you can call (706) 246-0053 for a comparative market analysis. An agent can compare your home with that listing and with recent comparable sales to help you set a price."
+      ],
+      "cta": "Call (706) 246-0053 for a free comparative market analysis.",
+      "newestHeading": "Newest listings in Gainesville, GA",
+      "newestIntro": "These are the most recent active listings in Gainesville, GA, from the Georgia MLS feed.",
+      "worthHeading": "What is my home worth in Gainesville, GA?",
+      "hub": {
+        "label": "Gainesville, GA homes for sale",
+        "href": "/areas/gainesville"
+      },
+      "nearby": [
+        {
+          "label": "Selling a home in Oakwood, GA",
+          "href": "/sell/oakwood"
+        },
+        {
+          "label": "Selling a home in Flowery Branch, GA",
+          "href": "/sell/flowery-branch"
+        },
+        {
+          "label": "Selling a Lake Lanier home",
+          "href": "/sell/lake-lanier"
+        },
+        {
+          "label": "Selling a home in Hall County, GA",
+          "href": "/sell/hall-county"
+        },
+        {
+          "label": "Selling a home in Buford, GA",
+          "href": "/sell/buford"
+        }
+      ]
+    },
+    {
+      "slug": "flowery-branch",
+      "title": "Sell Your Home in Flowery Branch, GA | Adams Realty",
+      "h1": "Sell Your Home in Flowery Branch, GA",
+      "description": "Selling in Flowery Branch, GA? Get a comparative market analysis from an Adams Realty agent. Call Adams Realty (706) 246-0053.",
+      "answer": [
+        "Adams Realty can help you sell in Flowery Branch, GA: there are {count} active homes for sale there with a median list price of {medianListPrice}, updated {refreshDate}, and you can call (706) 246-0053 for a comparative market analysis. An agent can compare your home with those listings and with recent comparable sales to help you set a price.",
+        "Adams Realty can help you sell in Flowery Branch, GA: there is {count} active home for sale there with a median list price of {medianListPrice}, updated {refreshDate}, and you can call (706) 246-0053 for a comparative market analysis. An agent can compare your home with that listing and with recent comparable sales to help you set a price."
+      ],
+      "cta": "Call (706) 246-0053 for a free comparative market analysis.",
+      "newestHeading": "Newest listings in Flowery Branch, GA",
+      "newestIntro": "These are the most recent active listings in Flowery Branch, GA, from the Georgia MLS feed.",
+      "worthHeading": "What is my home worth in Flowery Branch, GA?",
+      "hub": {
+        "label": "Flowery Branch, GA homes for sale",
+        "href": "/areas/flowery-branch"
+      },
+      "nearby": [
+        {
+          "label": "Selling a home in Oakwood, GA",
+          "href": "/sell/oakwood"
+        },
+        {
+          "label": "Selling a home in Gainesville, GA",
+          "href": "/sell/gainesville"
+        },
+        {
+          "label": "Selling a home in Buford, GA",
+          "href": "/sell/buford"
+        },
+        {
+          "label": "Selling a Lake Lanier home",
+          "href": "/sell/lake-lanier"
+        },
+        {
+          "label": "Selling a home in Hall County, GA",
+          "href": "/sell/hall-county"
+        }
+      ]
+    },
+    {
+      "slug": "oakwood",
+      "title": "Sell Your Home in Oakwood, GA | Adams Realty",
+      "h1": "Sell Your Home in Oakwood, GA",
+      "description": "Selling in Oakwood, GA? Get a comparative market analysis from an Adams Realty agent. Call Adams Realty (706) 246-0053.",
+      "answer": [
+        "Adams Realty can help you sell in Oakwood, GA: there are {count} active homes for sale there with a median list price of {medianListPrice}, updated {refreshDate}, and you can call (706) 246-0053 for a comparative market analysis. An agent can compare your home with those listings and with recent comparable sales to help you set a price.",
+        "Adams Realty can help you sell in Oakwood, GA: there is {count} active home for sale there with a median list price of {medianListPrice}, updated {refreshDate}, and you can call (706) 246-0053 for a comparative market analysis. An agent can compare your home with that listing and with recent comparable sales to help you set a price."
+      ],
+      "cta": "Call (706) 246-0053 for a free comparative market analysis.",
+      "newestHeading": "Newest listings in Oakwood, GA",
+      "newestIntro": "These are the most recent active listings in Oakwood, GA, from the Georgia MLS feed.",
+      "worthHeading": "What is my home worth in Oakwood, GA?",
+      "hub": {
+        "label": "Oakwood, GA homes for sale",
+        "href": "/areas/oakwood"
+      },
+      "nearby": [
+        {
+          "label": "Selling a home in Gainesville, GA",
+          "href": "/sell/gainesville"
+        },
+        {
+          "label": "Selling a home in Flowery Branch, GA",
+          "href": "/sell/flowery-branch"
+        },
+        {
+          "label": "Selling a home in Hall County, GA",
+          "href": "/sell/hall-county"
+        },
+        {
+          "label": "Selling a Lake Lanier home",
+          "href": "/sell/lake-lanier"
+        }
+      ]
+    },
+    {
+      "slug": "buford",
+      "title": "Sell Your Home in Buford, GA | Adams Realty",
+      "h1": "Sell Your Home in Buford, GA",
+      "description": "Selling in Buford, GA? Get a comparative market analysis from an Adams Realty agent. Call Adams Realty (706) 246-0053.",
+      "answer": [
+        "Adams Realty can help you sell in Buford, GA: there are {count} active homes for sale there with a median list price of {medianListPrice}, updated {refreshDate}, and you can call (706) 246-0053 for a comparative market analysis. An agent can compare your home with those listings and with recent comparable sales to help you set a price.",
+        "Adams Realty can help you sell in Buford, GA: there is {count} active home for sale there with a median list price of {medianListPrice}, updated {refreshDate}, and you can call (706) 246-0053 for a comparative market analysis. An agent can compare your home with that listing and with recent comparable sales to help you set a price."
+      ],
+      "cta": "Call (706) 246-0053 for a free comparative market analysis.",
+      "newestHeading": "Newest listings in Buford, GA",
+      "newestIntro": "These are the most recent active listings in Buford, GA, from the Georgia MLS feed.",
+      "worthHeading": "What is my home worth in Buford, GA?",
+      "hub": {
+        "label": "Buford, GA homes for sale",
+        "href": "/areas/buford"
+      },
+      "nearby": [
+        {
+          "label": "Selling a home in Sugar Hill, GA",
+          "href": "/sell/sugar-hill"
+        },
+        {
+          "label": "Selling a home in Flowery Branch, GA",
+          "href": "/sell/flowery-branch"
+        },
+        {
+          "label": "Selling a Lake Lanier home",
+          "href": "/sell/lake-lanier"
+        },
+        {
+          "label": "Selling a home in Dacula, GA",
+          "href": "/sell/dacula"
+        },
+        {
+          "label": "Selling a home in Braselton, GA",
+          "href": "/sell/braselton"
+        }
+      ]
+    },
+    {
+      "slug": "sugar-hill",
+      "title": "Sell Your Home in Sugar Hill, GA | Adams Realty",
+      "h1": "Sell Your Home in Sugar Hill, GA",
+      "description": "Selling in Sugar Hill, GA? Get a comparative market analysis from an Adams Realty agent. Call Adams Realty (706) 246-0053.",
+      "answer": [
+        "Adams Realty can help you sell in Sugar Hill, GA: there are {count} active homes for sale there with a median list price of {medianListPrice}, updated {refreshDate}, and you can call (706) 246-0053 for a comparative market analysis. An agent can compare your home with those listings and with recent comparable sales to help you set a price.",
+        "Adams Realty can help you sell in Sugar Hill, GA: there is {count} active home for sale there with a median list price of {medianListPrice}, updated {refreshDate}, and you can call (706) 246-0053 for a comparative market analysis. An agent can compare your home with that listing and with recent comparable sales to help you set a price."
+      ],
+      "cta": "Call (706) 246-0053 for a free comparative market analysis.",
+      "newestHeading": "Newest listings in Sugar Hill, GA",
+      "newestIntro": "These are the most recent active listings in Sugar Hill, GA, from the Georgia MLS feed.",
+      "worthHeading": "What is my home worth in Sugar Hill, GA?",
+      "hub": {
+        "label": "Sugar Hill, GA homes for sale",
+        "href": "/areas/sugar-hill"
+      },
+      "nearby": [
+        {
+          "label": "Selling a home in Buford, GA",
+          "href": "/sell/buford"
+        },
+        {
+          "label": "Selling a Lake Lanier home",
+          "href": "/sell/lake-lanier"
+        },
+        {
+          "label": "Selling a home in Flowery Branch, GA",
+          "href": "/sell/flowery-branch"
+        },
+        {
+          "label": "Selling a home in Dacula, GA",
+          "href": "/sell/dacula"
+        }
+      ]
+    },
+    {
+      "slug": "braselton",
+      "title": "Sell Your Home in Braselton, GA | Adams Realty",
+      "h1": "Sell Your Home in Braselton, GA",
+      "description": "Selling in Braselton, GA? Get a comparative market analysis from an Adams Realty agent. Call Adams Realty (706) 246-0053.",
+      "answer": [
+        "Adams Realty can help you sell in Braselton, GA: there are {count} active homes for sale there with a median list price of {medianListPrice}, updated {refreshDate}, and you can call (706) 246-0053 for a comparative market analysis. An agent can compare your home with those listings and with recent comparable sales to help you set a price.",
+        "Adams Realty can help you sell in Braselton, GA: there is {count} active home for sale there with a median list price of {medianListPrice}, updated {refreshDate}, and you can call (706) 246-0053 for a comparative market analysis. An agent can compare your home with that listing and with recent comparable sales to help you set a price."
+      ],
+      "cta": "Call (706) 246-0053 for a free comparative market analysis.",
+      "newestHeading": "Newest listings in Braselton, GA",
+      "newestIntro": "These are the most recent active listings in Braselton, GA, from the Georgia MLS feed.",
+      "worthHeading": "What is my home worth in Braselton, GA?",
+      "hub": {
+        "label": "Braselton, GA homes for sale",
+        "href": "/areas/braselton"
+      },
+      "nearby": [
+        {
+          "label": "Selling a home in Dacula, GA",
+          "href": "/sell/dacula"
+        },
+        {
+          "label": "Selling a home in Buford, GA",
+          "href": "/sell/buford"
+        },
+        {
+          "label": "Selling a home in Flowery Branch, GA",
+          "href": "/sell/flowery-branch"
+        },
+        {
+          "label": "Selling a home in Hall County, GA",
+          "href": "/sell/hall-county"
+        }
+      ]
+    },
+    {
+      "slug": "dacula",
+      "title": "Sell Your Home in Dacula, GA | Adams Realty",
+      "h1": "Sell Your Home in Dacula, GA",
+      "description": "Selling in Dacula, GA? Get a comparative market analysis from an Adams Realty agent. Call Adams Realty (706) 246-0053.",
+      "answer": [
+        "Adams Realty can help you sell in Dacula, GA: there are {count} active homes for sale there with a median list price of {medianListPrice}, updated {refreshDate}, and you can call (706) 246-0053 for a comparative market analysis. An agent can compare your home with those listings and with recent comparable sales to help you set a price.",
+        "Adams Realty can help you sell in Dacula, GA: there is {count} active home for sale there with a median list price of {medianListPrice}, updated {refreshDate}, and you can call (706) 246-0053 for a comparative market analysis. An agent can compare your home with that listing and with recent comparable sales to help you set a price."
+      ],
+      "cta": "Call (706) 246-0053 for a free comparative market analysis.",
+      "newestHeading": "Newest listings in Dacula, GA",
+      "newestIntro": "These are the most recent active listings in Dacula, GA, from the Georgia MLS feed.",
+      "worthHeading": "What is my home worth in Dacula, GA?",
+      "hub": {
+        "label": "Dacula, GA homes for sale",
+        "href": "/areas/dacula"
+      },
+      "nearby": [
+        {
+          "label": "Selling a home in Braselton, GA",
+          "href": "/sell/braselton"
+        },
+        {
+          "label": "Selling a home in Buford, GA",
+          "href": "/sell/buford"
+        },
+        {
+          "label": "Selling a home in Sugar Hill, GA",
+          "href": "/sell/sugar-hill"
+        }
+      ]
+    },
+    {
+      "slug": "lake-lanier",
+      "title": "Sell Your Home on Lake Lanier | Adams Realty",
+      "h1": "Sell Your Lake Lanier Home",
+      "description": "Selling on Lake Lanier? Get a comparative market analysis from an Adams Realty agent. Call Adams Realty (706) 246-0053.",
+      "answer": [
+        "Adams Realty can help you sell on Lake Lanier: there are {count} active homes for sale there with a median list price of {medianListPrice}, updated {refreshDate}, and you can call (706) 246-0053 for a comparative market analysis. An agent can compare your home with those listings and with recent comparable sales to help you set a price.",
+        "Adams Realty can help you sell on Lake Lanier: there is {count} active home for sale there with a median list price of {medianListPrice}, updated {refreshDate}, and you can call (706) 246-0053 for a comparative market analysis. An agent can compare your home with that listing and with recent comparable sales to help you set a price."
+      ],
+      "cta": "Call (706) 246-0053 for a free comparative market analysis.",
+      "newestHeading": "Newest listings on Lake Lanier",
+      "newestIntro": "These are the most recent active listings on Lake Lanier, from the Georgia MLS feed.",
+      "worthHeading": "What is my home worth on Lake Lanier?",
+      "hub": {
+        "label": "Lake Lanier homes for sale",
+        "href": "/areas/lake-lanier"
+      },
+      "nearby": [
+        {
+          "label": "Selling a home in Gainesville, GA",
+          "href": "/sell/gainesville"
+        },
+        {
+          "label": "Selling a home in Flowery Branch, GA",
+          "href": "/sell/flowery-branch"
+        },
+        {
+          "label": "Selling a home in Buford, GA",
+          "href": "/sell/buford"
+        },
+        {
+          "label": "Selling a home in Sugar Hill, GA",
+          "href": "/sell/sugar-hill"
+        },
+        {
+          "label": "Selling a home in Hall County, GA",
+          "href": "/sell/hall-county"
+        }
+      ]
+    },
+    {
+      "slug": "hall-county",
+      "title": "Sell Your Home in Hall County, GA | Adams Realty",
+      "h1": "Sell Your Home in Hall County, GA",
+      "description": "Selling in Hall County, GA? Get a comparative market analysis from an Adams Realty agent. Call Adams Realty (706) 246-0053.",
+      "answer": [
+        "Adams Realty can help you sell in Hall County, GA: there are {count} active homes for sale there with a median list price of {medianListPrice}, updated {refreshDate}, and you can call (706) 246-0053 for a comparative market analysis. An agent can compare your home with those listings and with recent comparable sales to help you set a price.",
+        "Adams Realty can help you sell in Hall County, GA: there is {count} active home for sale there with a median list price of {medianListPrice}, updated {refreshDate}, and you can call (706) 246-0053 for a comparative market analysis. An agent can compare your home with that listing and with recent comparable sales to help you set a price."
+      ],
+      "cta": "Call (706) 246-0053 for a free comparative market analysis.",
+      "newestHeading": "Newest listings in Hall County, GA",
+      "newestIntro": "These are the most recent active listings in Hall County, GA, from the Georgia MLS feed.",
+      "worthHeading": "What is my home worth in Hall County, GA?",
+      "hub": {
+        "label": "Hall County, GA homes for sale",
+        "href": "/areas/hall-county"
+      },
+      "nearby": [
+        {
+          "label": "Selling a home in Gainesville, GA",
+          "href": "/sell/gainesville"
+        },
+        {
+          "label": "Selling a home in Flowery Branch, GA",
+          "href": "/sell/flowery-branch"
+        },
+        {
+          "label": "Selling a home in Oakwood, GA",
+          "href": "/sell/oakwood"
+        },
+        {
+          "label": "Selling a Lake Lanier home",
+          "href": "/sell/lake-lanier"
+        },
+        {
+          "label": "Selling a home in Buford, GA",
+          "href": "/sell/buford"
+        },
+        {
+          "label": "Selling a home in Braselton, GA",
+          "href": "/sell/braselton"
+        }
+      ]
+    }
+  ]
+}

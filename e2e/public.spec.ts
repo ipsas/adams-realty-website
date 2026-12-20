@@ -48,7 +48,9 @@ test("the area guides page links to a town guide", async ({ page }) => {
     .first()
     .click();
   await expect(page).toHaveURL(/\/areas\/gainesville$/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Gainesville");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    /^[\d,]+ Homes? for Sale in Gainesville, GA$/,
+  );
   await expect(page.getByText("Andrea Anderegg").first()).toBeVisible();
 });
 

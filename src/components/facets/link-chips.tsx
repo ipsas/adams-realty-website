@@ -1,9 +1,22 @@
 import Link from "next/link";
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import type { PageLink } from "@/lib/facets/pages";
 
-/** A titled row of pill links, as under an area guide; nothing without links. */
-export function LinkChips({ heading, links }: { heading: string; links: readonly PageLink[] }) {
+/**
+ * A titled row of pill links, as under an area guide, with an optional line above them and
+ * `children` below; nothing at all without links.
+ */
+export function LinkChips({
+  heading,
+  intro,
+  links,
+  children,
+}: {
+  heading: string;
+  intro?: string;
+  links: readonly PageLink[];
+  children?: ReactNode;
+}) {
   const id = useId();
   if (!links.length) return null;
   return (
@@ -11,6 +24,7 @@ export function LinkChips({ heading, links }: { heading: string; links: readonly
       <h2 id={id} className="text-xs font-semibold tracking-widest text-muted uppercase">
         {heading}
       </h2>
+      {intro && <p className="mt-3 max-w-3xl leading-relaxed text-ink-soft">{intro}</p>}
       <ul className="mt-4 flex flex-wrap gap-2">
         {links.map((l) => (
           <li key={l.href}>
@@ -23,6 +37,7 @@ export function LinkChips({ heading, links }: { heading: string; links: readonly
           </li>
         ))}
       </ul>
+      {children}
     </nav>
   );
 }

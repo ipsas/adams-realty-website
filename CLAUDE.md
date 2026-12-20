@@ -29,10 +29,13 @@ statements about the firm stay Northeast Georgia. See README.md for setup and AR
 - Search engines index only the corridor: the nine places in `src/config/corridor.ts`, their guides,
   their listings (`isCorridorListing`/`corridorCondition`) and the 59 facet pages in
   `src/config/facets.ts` while they have enough homes (`src/lib/facets/state.ts`). Their copy
-  (`src/config/facet-copy.ts`) is approved wording: don't reword it. Every other guide, `/places` and every
+  (`facet-copy.ts`, `hub-copy.ts`, `sell-copy.ts` and `guides.ts` in `src/config`) is approved wording:
+  don't reword it. `/sell/{place}` (while it has homes) and `/guides` are indexed too. Hubs and seller
+  pages show no past sales: the site only has the firm's own. Every other guide, `/places` and every
   other listing, the firm's own included, stays 200 with `noindex, follow`, out of the sitemaps
   (`src/lib/seo/sitemaps.ts`) and unlinked as a guide from indexed pages (`corridorGuide`). Don't
-  mention Royston or Franklin County in indexed copy outside the footer. Any other town list comes
+  mention Royston or Franklin County in indexed copy outside the footer, nor in `/llms.txt` or
+  `/llms-full.txt`. Any other town list comes
   from the listings (`getTopCities`, `/places`), never from code.
 - Every call button is `CallLink` (`src/components/content/call-link.tsx`), which dials the office.
   A `tel:` link to the firm says where it is with `data-cta-position`; another organization's number

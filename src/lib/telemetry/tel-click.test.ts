@@ -26,7 +26,8 @@ describe("pageClass", () => {
     ["/privacy", "other"],
     ["/places", "other"],
     ["/sitemap.xml", "other"],
-    ["/guides/lake-lanier-docks", "other"],
+    ["/guides", "guide"],
+    ["/guides/lake-lanier-shoreline-dock-permits", "guide"],
     ["/homes/a/b", "other"],
   ])("%s is %s", (path, expected) => {
     expect(pageClass(path)).toBe(expected);

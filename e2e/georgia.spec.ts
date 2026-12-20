@@ -134,7 +134,9 @@ test.describe("towns come from the listings", () => {
     expect(hrefs).toEqual(expect.arrayContaining(tiles));
     for (const { slug, name } of corridorAreas) {
       await page.goto(`/areas/${slug}`);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+        new RegExp(`^[\\d,]+ Homes? for Sale (in|on) ${name}(, GA)?$`),
+      );
     }
   });
 

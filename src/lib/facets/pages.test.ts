@@ -10,8 +10,14 @@ vi.mock("@/lib/listings/cached", () => ({ getCachedFacetTotals: vi.fn() }));
 vi.mock("./state", () => ({ readIndexStates: vi.fn() }));
 const totals = vi.mocked(getCachedFacetTotals);
 const states = vi.mocked(readIndexStates);
-const { getFacetLinks, getGuideLinks, getIndexedFacets, getLandingPages, landingPages } =
-  await import("./pages");
+const {
+  getFacetLinks,
+  getGuideLinks,
+  getIndexedFacets,
+  getIndexedPaths,
+  getLandingPages,
+  landingPages,
+} = await import("./pages");
 
 const NOW = new Date("2026-12-19T12:00:00Z");
 const total = (path: string, count: number, places: Record<string, number> = {}): FacetTotal => ({
@@ -65,11 +71,12 @@ describe("links", () => {
       total("/schools/johnson-high-school", 8, { "hall-county": 8, gainesville: 5, oakwood: 2 }),
       total("/schools/east-hall-high-school", 5, { "hall-county": 5 }),
       total("/schools/dacula-high-school", 5, { dacula: 5 }),
+      total("/schools/buford-high-school", 8, { buford: 7, "hall-county": 1 }),
       total("/schools/north-hall-high-school", 2, { "hall-county": 2 }),
     ]);
   };
 
-  it("a guide links its place's indexed features, and schools with three homes there", async () => {
+  it("Hall County links its indexed features, and every school with a home there, most homes first", async () => {
     setUp();
     const hall = await getGuideLinks("hall-county");
     expect(hall.features).toEqual([
@@ -78,10 +85,18 @@ describe("links", () => {
       { href: "/areas/hall-county/10-acres-plus", label: "Homes on 10+ acres" },
     ]);
     expect(hall.schools).toEqual([
-      { href: "/schools/east-hall-high-school", label: "East Hall High School attendance zone" },
       { href: "/schools/johnson-high-school", label: "Johnson High School attendance zone" },
+      { href: "/schools/east-hall-high-school", label: "East Hall High School attendance zone" },
+      { href: "/schools/buford-high-school", label: "Buford High School attendance zone" },
     ]);
+  });
+
+  it("another guide links only the schools with three homes there", async () => {
+    setUp();
     expect((await getGuideLinks("oakwood")).schools).toEqual([]);
+    expect(hrefs((await getGuideLinks("gainesville")).schools)).toEqual([
+      "/schools/johnson-high-school",
+    ]);
   });
 
   it("a feature page links its place's other features, not itself", async () => {
@@ -131,6 +146,7 @@ describe("links", () => {
     totals.mockRejectedValue(new Error("no database"));
     expect(await getGuideLinks("buford")).toEqual({ features: [], schools: [] });
     expect(error).toHaveBeenCalledTimes(1);
+    expect(await getIndexedPaths()).toEqual(new Set());
   });
 });
 

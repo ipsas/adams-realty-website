@@ -20,7 +20,7 @@ describe("demo-data mode", () => {
     expect(demoDataMode({ SEED_DEMO_DATA: "1", DEMO_DATA_MODE: "maybe" })).toBe(true);
   });
 
-  it("covers search and listings, area guides, schools, places and agents, and nothing else", () => {
+  it("covers search and listings, area guides, schools, places, agents and a place's seller page, and nothing else", () => {
     for (const p of [
       "/homes",
       "/homes/1-main-st",
@@ -31,10 +31,21 @@ describe("demo-data mode", () => {
       "/places",
       "/agents",
       "/agents/andrea-anderegg",
+      "/sell/gainesville",
     ]) {
       expect(isDemoContentPath(p), p).toBe(true);
     }
-    for (const p of ["/", "/about", "/sell", "/contact", "/homesick", "/agentsx", "/dashboard"]) {
+    for (const p of [
+      "/",
+      "/about",
+      "/sell",
+      "/guides",
+      "/guides/no-hoa-homes-hall-county",
+      "/contact",
+      "/homesick",
+      "/agentsx",
+      "/dashboard",
+    ]) {
       expect(isDemoContentPath(p), p).toBe(false);
     }
   });

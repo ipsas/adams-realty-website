@@ -2,7 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CORRIDOR_SLUGS, corridorAreas } from "@/config/corridor";
 import { COPY_UPDATED } from "@/config/facet-copy";
 import { facetAt, featureFacets, schoolFacets } from "@/config/facets";
-import { emptyStats, type AreaSummary } from "@/lib/areas/stats";
+import { guides, GUIDES_UPDATED } from "@/config/guides";
+import { SELL_COPY_UPDATED } from "@/config/sell-copy";
+import { type AreaStats, emptyStats, type AreaSummary } from "@/lib/areas/stats";
+import { readSitemapUrls } from "./sitemap-reader";
 
 // Spies, not a factory: sitemapIndex() imports sitemap-query twice at once, and Vitest gives
 // one of two such imports the real module when its mock is a factory. No query runs: every
@@ -18,6 +21,7 @@ const q = {
 };
 const { AREAS_HUB_UPDATED, isSitemapClass, sitemapFile, sitemapIndex } = await import("./sitemaps");
 const { GET } = await import("@/app/sitemaps/[file]/route");
+const index = await import("@/app/sitemap.xml/route");
 
 const base = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 const DAY = 24 * 60 * 60 * 1000;
@@ -29,10 +33,12 @@ const indexed = (path: string, lastModified: Date | null = null) => ({
   lastModified,
   places: [],
 });
-const summary = (area: AreaSummary["area"], lastUpdated: Date | null = null): AreaSummary => ({
-  area,
-  stats: { ...emptyStats(), lastUpdated },
-});
+const FOR_SALE: Partial<AreaStats> = { forSale: 4, medianListPrice: 425_000 };
+const summary = (
+  area: AreaSummary["area"],
+  lastUpdated: Date | null = null,
+  stats = FOR_SALE,
+): AreaSummary => ({ area, stats: { ...emptyStats(), ...stats, lastUpdated } });
 
 beforeEach(() => {
   vi.stubEnv("DEMO_DATA_MODE", "off");
@@ -76,9 +82,8 @@ describe("/sitemap.xml", () => {
     expect(byPath.get("/sitemaps/sell.xml")).toBe("2026-12-19");
     expect(byPath.get("/sitemaps/facets.xml")).toBe(COPY_UPDATED);
     expect(byPath.get("/homes/sitemap/0.xml")).toEqual(new Date("2026-12-18T09:00:00Z"));
-    for (const p of ["/sitemaps/guides.xml", "/homes/sitemap/1.xml"]) {
-      expect(byPath.get(p), p).toBeUndefined();
-    }
+    expect(byPath.get("/sitemaps/guides.xml")).toBe(GUIDES_UPDATED);
+    expect(byPath.get("/homes/sitemap/1.xml")).toBeUndefined();
   });
 
   it("lists no listing chunk, and asks for none, when no listing is indexed", async () => {
@@ -122,15 +127,54 @@ describe("the class files", () => {
     ]);
   });
 
-  it("sell: /sell, dated by its last change", async () => {
-    expect((await sitemapFile("sell")).entries).toEqual([
-      {
-        url: `${base}/sell`,
-        lastModified: "2026-12-19",
-        changeFrequency: "monthly",
-        priority: 0.6,
-      },
+  it("sell: /sell and the nine places' seller pages, without trailing slashes", async () => {
+    const { entries, complete } = await sitemapFile("sell");
+    expect(complete).toBe(true);
+    expect(entries[0]).toEqual({
+      url: `${base}/sell`,
+      lastModified: "2026-12-19",
+      changeFrequency: "monthly",
+      priority: 0.6,
+    });
+    expect(entries.slice(1).map((e) => e.url)).toEqual(
+      CORRIDOR_SLUGS.map((slug) => `${base}/sell/${slug}`),
+    );
+  });
+
+  it("sell: drops a place with nothing for sale, and one with no median list price", async () => {
+    const none: Record<string, Partial<AreaStats>> = {
+      oakwood: { forSale: 0, medianListPrice: null },
+      dacula: { forSale: 2, medianListPrice: null },
+    };
+    q.summaries.mockResolvedValue(corridorAreas.map((a) => summary(a, null, none[a.slug])));
+    expect(await pathsOf("sell")).toEqual([
+      "/sell",
+      ...CORRIDOR_SLUGS.filter((s) => s !== "oakwood" && s !== "dacula").map((s) => `/sell/${s}`),
     ]);
+  });
+
+  it("sell: dated by the later of the copy and the place's listings", async () => {
+    const newer = new Date(Date.parse(SELL_COPY_UPDATED) + DAY);
+    q.summaries.mockResolvedValue(
+      corridorAreas.map((a) =>
+        summary(a, a.slug === "buford" ? newer : new Date(Date.parse(SELL_COPY_UPDATED) - DAY)),
+      ),
+    );
+    const { entries } = await sitemapFile("sell");
+    for (const e of entries) {
+      expect(e.lastModified, e.url).toEqual(
+        e.url.endsWith("/sell/buford") ? newer : SELL_COPY_UPDATED,
+      );
+    }
+  });
+
+  it("sell: /sell alone, incomplete, without the database; complete on demo data", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    q.summaries.mockRejectedValue(new Error("no database"));
+    const alone = [expect.objectContaining({ url: `${base}/sell` })];
+    expect(await sitemapFile("sell")).toEqual({ entries: alone, complete: false });
+    vi.stubEnv("DEMO_DATA_MODE", "on");
+    expect(await sitemapFile("sell")).toEqual({ entries: alone, complete: true });
   });
 
   it("facets and schools: the 36 and 23 pages when all may be indexed", async () => {
@@ -174,17 +218,48 @@ describe("the class files", () => {
     expect(q.facets).not.toHaveBeenCalled();
   });
 
-  it("guides: empty until those pages exist", async () => {
-    expect(await sitemapFile("guides")).toEqual({ entries: [], complete: true });
+  it("guides: /guides and the six guides, dated by their copy", async () => {
+    const { entries, complete } = await sitemapFile("guides");
+    expect(complete).toBe(true);
+    expect(entries.map((e) => path(e.url))).toEqual([
+      "/guides",
+      ...guides.map((g) => `/guides/${g.slug}`),
+    ]);
+    expect(entries).toHaveLength(7);
+    for (const e of entries) expect(e.lastModified, e.url).toBe(GUIDES_UPDATED);
   });
 
   it("never have a trailing slash, Royston, Franklin County or another noindex page", async () => {
-    for (const name of ["pages", "areas", "facets", "schools", "sell"] as const) {
+    for (const name of ["pages", "areas", "facets", "schools", "sell", "guides"] as const) {
       for (const { url } of (await sitemapFile(name)).entries) {
         expect(url).not.toMatch(/\/$/);
         expect(url).not.toMatch(/royston|franklin|canon|lavonia|carnesville|hartwell|places/);
       }
     }
+  });
+});
+
+describe("the bulk IndexNow script's reader", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("reads every seller page and guide back from /sitemap.xml, each once", async () => {
+    // Only the site's own routes answer: nothing is fetched, and nothing is pinged.
+    vi.stubEnv("LISTINGS_INDEXING", "none");
+    vi.stubGlobal("fetch", async (url: string) => {
+      const p = path(url);
+      if (p === "/sitemap.xml") return index.GET();
+      const file = /^\/sitemaps\/(.+)$/.exec(p)?.[1];
+      if (!file) throw new Error(`unexpected request: ${url}`);
+      return GET(new Request(url), { params: Promise.resolve({ file }) });
+    });
+    const urls = (await readSitemapUrls(`${base}/sitemap.xml`)).map(path);
+    expect(urls.filter((u) => /^\/(sell|guides)(\/|$)/.test(u))).toEqual([
+      "/sell",
+      ...CORRIDOR_SLUGS.map((s) => `/sell/${s}`),
+      "/guides",
+      ...guides.map((g) => `/guides/${g.slug}`),
+    ]);
+    expect(new Set(urls).size).toBe(urls.length);
   });
 });
 

@@ -78,6 +78,21 @@ describe("with the database unreachable", () => {
     expect(xml.match(/<lastmod>/g)).toHaveLength(10);
   });
 
+  it("/sitemaps/sell.xml still has /sell, uncached", async () => {
+    const res = await file("sell.xml");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("private, no-store");
+    expect(paths(await res.text())).toEqual(["/sell"]);
+    expect(error).toHaveBeenCalled();
+  });
+
+  it("/sitemaps/guides.xml has every guide, cached: it needs no database", async () => {
+    const res = await file("guides.xml");
+    expect(res.headers.get("cache-control")).toContain("s-maxage=900");
+    expect(paths(await res.text())).toHaveLength(7);
+    expect(error).not.toHaveBeenCalled();
+  });
+
   it.each(["facets.xml", "schools.xml"])("/sitemaps/%s is empty, uncached", async (name) => {
     const res = await file(name);
     expect(res.status).toBe(200);
@@ -117,7 +132,9 @@ describe("demo-data mode keeps crawlers off the sample data (src/lib/demo-mode.t
     expect(paths(await (await index.GET()).text())).toEqual([
       "/sitemaps/pages.xml",
       "/sitemaps/sell.xml",
+      "/sitemaps/guides.xml",
     ]);
+    expect(paths(await (await file("sell.xml")).text())).toEqual(["/sell"]);
     const firm = paths(await (await file("pages.xml")).text());
     expect(firm).toEqual(expect.arrayContaining(["/", "/about", "/contact"]));
     for (const p of firm) expect(p, p).not.toMatch(/^\/(homes|areas|places|agents)(\/|$)/);

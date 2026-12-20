@@ -34,10 +34,11 @@ export type FacetCopy = {
   crumb: string;
 };
 
-const CALL = `Call ${site.name} ${site.phone}.`;
+/** How every meta description ends. */
+export const CALL = `Call ${site.name} ${site.phone}.`;
 
 /** The opening sentence: the firm, the live count, the refresh date and the phone number. */
-function opening(count: number, homes: string, updated: Date | null): string {
+export function opening(count: number, homes: string, updated: Date | null): string {
   const one = count === 1;
   return [
     `${site.name} shows ${formatNumber(count)} active ${one ? "home" : "homes"} for sale ${homes}`,
@@ -119,22 +120,22 @@ const FEATURES: Record<FeatureSlug, Words> = {
   ),
 };
 
-const HOA_NOTE: FacetNote = {
+export const HOA_NOTE: FacetNote = {
   id: "hoa",
   text: `HOA information comes from the listing as entered in Georgia MLS. This page shows only homes listed as having no HOA. Listings where the HOA field is blank or not listed are treated as unknown and are left out, so a home missing from this page is not necessarily in an HOA. HOA status, rules and fees can change. Please confirm HOA status and any fees for a specific home with ${site.name} or the listing firm before you make an offer.`,
 };
 
-const LAKE_NOTE: FacetNote = {
+export const LAKE_NOTE: FacetNote = {
   id: "lake",
   text: "This Lake Lanier list is built from listings the MLS marks on Lake Lanier, using the lake field and lake-named neighborhoods, across Hall, Forsyth, Dawson, Gwinnett and Lumpkin counties. It is not limited to waterfront homes, so check each listing's details for water frontage or dock information.",
 };
 
-const BRASELTON_NOTE: FacetNote = {
+export const BRASELTON_NOTE: FacetNote = {
   id: "braselton",
   text: "Braselton listings here include homes the MLS places in Braselton or Hoschton.",
 };
 
-const SCHOOL_ZONE_NOTE: FacetNote = {
+export const SCHOOL_ZONE_NOTE: FacetNote = {
   id: "school-zone",
   text: "School attendance zones come from the high school field on each Georgia MLS listing. That field can be incomplete, and zones can change. Before you buy, please verify the assigned schools for any home directly with the school district.",
 };

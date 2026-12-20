@@ -18,8 +18,11 @@ import { type Area, areaHref } from "@/config/areas";
 import { corridorAreas } from "@/config/corridor";
 import { facetCopy } from "@/config/facet-copy";
 import type { Facet } from "@/config/facets";
+import { type Guide, GUIDES_UPDATED } from "@/config/guides";
+import { type SellCopy, SELL_STEPS } from "@/config/sell-copy";
 import { site } from "@/config/site";
 import { formatStreet } from "@/lib/format";
+import { guideDescription, guideHref, guideQuestions } from "@/lib/guides/resolve";
 import { OG_DEFAULT_IMAGE } from "@/lib/og";
 
 export type OpeningHours = { dayOfWeek: readonly string[]; opens: string; closes: string };
@@ -560,6 +563,116 @@ export function sellPageJsonLd(baseUrl: string, settings: SellPageSettings = sit
           price: "0",
           priceCurrency: "USD",
         },
+      },
+    ],
+  };
+}
+
+/** A seller page's breadcrumbs, as it shows them. */
+export function sellPlaceCrumbs(path: string, copy: Pick<SellCopy, "crumb">): PageRef[] {
+  return [
+    { name: "Home", path: "/" },
+    { name: "Sell", path: "/sell" },
+    { name: copy.crumb, path },
+  ];
+}
+
+/**
+ * A seller page (/sell/{place}) as a WebPage about the firm, its breadcrumbs, and the firm's
+ * comparative market analysis as a free Service: words the page shows, with no live figure.
+ */
+export function sellPlaceJsonLd(path: string, copy: SellCopy, baseUrl: string) {
+  const url = absolute(baseUrl, path);
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebPage",
+        "@id": `${url}#webpage`,
+        url,
+        name: copy.h1,
+        isPartOf: { "@id": websiteId(baseUrl) },
+        about: { "@id": organizationId(baseUrl) },
+        provider: firmRef(baseUrl),
+        breadcrumb: { "@id": `${url}#breadcrumb` },
+      },
+      breadcrumbList(baseUrl, sellPlaceCrumbs(path, copy)),
+      {
+        "@type": "Service",
+        "@id": `${url}#service`,
+        name: "Comparative market analysis",
+        serviceType: "Comparative market analysis",
+        description: SELL_STEPS.steps[0].text,
+        provider: { "@id": organizationId(baseUrl) },
+        offers: {
+          "@type": "Offer",
+          name: "Free comparative market analysis",
+          price: "0",
+          priceCurrency: "USD",
+        },
+      },
+    ],
+  };
+}
+
+/** The breadcrumbs /guides shows. */
+export const GUIDES_INDEX_CRUMBS: readonly PageRef[] = [
+  { name: "Home", path: "/" },
+  { name: "Guides", path: "/guides" },
+];
+
+/** A buyer guide's breadcrumbs, as it shows them. */
+export function buyerGuideCrumbs(guide: Pick<Guide, "slug" | "crumb">): PageRef[] {
+  return [...GUIDES_INDEX_CRUMBS, { name: guide.crumb, path: guideHref(guide) }];
+}
+
+/** /guides as a CollectionPage whose ItemList links each guide in the order shown. */
+export function guidesCollectionJsonLd(
+  name: string,
+  guides: readonly Pick<Guide, "slug" | "h1">[],
+  baseUrl: string,
+): CollectionJsonLd {
+  return collectionJsonLd(
+    name,
+    GUIDES_INDEX_CRUMBS,
+    guides.map((g, i) => listItem({ path: guideHref(g), name: g.h1 }, i, baseUrl)),
+    baseUrl,
+  );
+}
+
+/**
+ * A buyer guide (/guides/{slug}) as an Article by the firm, its breadcrumbs, and its questions
+ * as a FAQPage. Pass the guide the page renders (`getGuide`): the questions and answers are
+ * read from the same sections, so they are word for word the visible ones.
+ */
+export function guideJsonLd(guide: Guide, baseUrl: string) {
+  const url = absolute(baseUrl, guideHref(guide));
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Article",
+        "@id": `${url}#article`,
+        url,
+        mainEntityOfPage: url,
+        headline: guide.h1,
+        description: guideDescription(guide),
+        dateModified: GUIDES_UPDATED,
+        inLanguage: "en-US",
+        author: firmRef(baseUrl),
+        publisher: { "@id": organizationId(baseUrl) },
+        isPartOf: { "@id": websiteId(baseUrl) },
+      },
+      breadcrumbList(baseUrl, buyerGuideCrumbs(guide)),
+      {
+        "@type": "FAQPage",
+        "@id": `${url}#faq`,
+        url,
+        mainEntity: guideQuestions(guide).map(({ question, answer }) => ({
+          "@type": "Question",
+          name: question,
+          acceptedAnswer: { "@type": "Answer", text: answer },
+        })),
       },
     ],
   };

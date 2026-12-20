@@ -2,8 +2,8 @@ import { Map as MapIcon } from "lucide-react";
 import type { Metadata } from "next";
 import { cache } from "react";
 import { AreaBreadcrumb } from "@/components/areas/area-breadcrumb";
+import { AnswerIntro, PhoneText } from "@/components/content/answer-intro";
 import { CallBar, CallLink } from "@/components/content/call-link";
-import { telHref } from "@/components/content/contact";
 import { ListingCard } from "@/components/listings/listing-card";
 import { FacetJsonLd } from "@/components/seo/json-ld";
 import { LinkButton } from "@/components/ui/button";
@@ -12,7 +12,6 @@ import { areaHref } from "@/config/areas";
 import { corridorAreas } from "@/config/corridor";
 import { facetCopy } from "@/config/facet-copy";
 import { facetAt, type Facet, type FeatureSlug } from "@/config/facets";
-import { site } from "@/config/site";
 import { db } from "@/db";
 import { facetMetadata } from "@/lib/facets/metadata";
 import { getFacetLinks } from "@/lib/facets/pages";
@@ -71,20 +70,12 @@ export async function FacetPage({ facet }: { facet: Facet }) {
           ) : (
             <AreaBreadcrumb areaName={copy.crumb} />
           )}
-          <h1 className="mt-6 max-w-4xl font-display-tight text-4xl leading-[1.05] font-normal text-ink sm:text-5xl lg:mt-8">
-            {copy.h1(count)}
-          </h1>
-          <p className="mt-6 max-w-3xl text-lg leading-relaxed text-ink-soft">
-            <PhoneText>{copy.answer(count, updated)}</PhoneText>
-          </p>
-          {copy.notes.map((note) => (
-            <p
-              key={note.id}
-              className="mt-5 max-w-3xl rounded-2xl bg-brass-100 p-5 text-sm leading-relaxed text-ink-soft"
-            >
-              {note.text}
-            </p>
-          ))}
+          <AnswerIntro
+            className="mt-6 lg:mt-8"
+            h1={copy.h1(count)}
+            answer={copy.answer(count, updated)}
+            notes={copy.notes}
+          />
           <div className="mt-8">
             <CallLink position="hero" className="w-full sm:w-auto" />
           </div>
@@ -165,23 +156,4 @@ function mapHref(facet: Facet): string {
   return facet.kind === "school"
     ? searchHref({ high: facet.feedNames[0], counties: [...facet.counties] })
     : searchHref({ q: placeOf(facet)!.name, ...FEATURE_FILTERS[facet.feature] });
-}
-
-/** Copy with the firm's phone number as a link. */
-function PhoneText({ children }: { children: string }) {
-  return children.split(site.phone).flatMap((text, i) =>
-    i === 0
-      ? text
-      : [
-          <a
-            key={i}
-            href={telHref(site.phone)}
-            data-cta-position="inline"
-            className="font-medium whitespace-nowrap text-brand-700 hover:underline"
-          >
-            {site.phone}
-          </a>,
-          text,
-        ],
-  );
 }

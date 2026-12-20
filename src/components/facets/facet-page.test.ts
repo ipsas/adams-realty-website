@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { facetAt, facets } from "@/config/facets";
-import type { ListingCardData } from "@/lib/listings/card";
+import { cardFixture as home } from "@/lib/listings/card-fixture";
 
 // The two facet routes with their data stubbed: who may index what, and the server-rendered HTML.
 
@@ -53,55 +53,6 @@ function route(path: string, query: Query = {}) {
           feature.default({ params: Promise.resolve({ slug, feature: name }), searchParams }),
       };
 }
-const home = (i: number, over: Partial<ListingCardData> = {}) =>
-  ({
-    id: `id-${i}`,
-    mlsNumber: `1059900${i}`,
-    slug: `${i}-oak-st-gainesville-ga`,
-    status: "active",
-    transactionType: "sale",
-    propertyType: "single_family",
-    listPrice: 400_000 + i,
-    originalListPrice: null,
-    closePrice: null,
-    closeDate: null,
-    listDate: "2026-12-01",
-    bedrooms: 3,
-    bathrooms: 2,
-    livingAreaSqft: 2000,
-    lotSizeSqft: 50_000,
-    addressLine1: `${i} Oak St`,
-    unitNumber: null,
-    city: "Gainesville",
-    state: "GA",
-    postalCode: "30501",
-    neighborhood: null,
-    hideAddress: false,
-    latitude: null,
-    longitude: null,
-    primaryPhotoUrl: null,
-    photoCount: 0,
-    isCompanyListing: false,
-    isFeatured: false,
-    listOfficeName: "Lakeside Realty Group",
-    listOfficeMlsId: "LAKE01",
-    officeLookupName: null,
-    attributionPhone: null,
-    attributionEmail: null,
-    listAgentId: null,
-    listAgentMlsId: null,
-    taxAnnualAmount: null,
-    hoaFee: null,
-    hoaFrequency: null,
-    hasVirtualTour: false,
-    removedAt: null,
-    fromFeed: true,
-    idxHidden: false,
-    nextOpenHouse: null,
-    photos: [],
-    ...over,
-  }) as ListingCardData;
-
 /** FacetPage is an async server component: resolve it, then render what it returns. */
 async function render(path: string): Promise<string> {
   const element = (await route(path).page()) as {

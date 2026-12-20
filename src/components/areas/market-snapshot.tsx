@@ -34,8 +34,17 @@ function lastTileSpan(count: number) {
  * snapshotTiles). Every median says how many
  * homes it's drawn from, and thin samples are flagged rather than hidden:
  * an honest "2 sales" beats a confident-looking number with nothing behind it.
+ * `activeOnly` leaves out homes under contract and sold.
  */
-export function MarketSnapshot({ stats, rentalsHref }: { stats: AreaStats; rentalsHref: string }) {
+export function MarketSnapshot({
+  stats,
+  rentalsHref,
+  activeOnly = false,
+}: {
+  stats: AreaStats;
+  rentalsHref: string;
+  activeOnly?: boolean;
+}) {
   const s = stats;
   const small = (n: number) =>
     n > 0 && n < MIN_SAMPLE ? <span className="text-clay-600"> · small sample</span> : null;
@@ -44,11 +53,14 @@ export function MarketSnapshot({ stats, rentalsHref }: { stats: AreaStats; renta
     forSale: {
       label: "Homes for sale",
       value: formatNumber(s.forSale),
-      note: s.underContract
-        ? `Plus ${s.underContract} under contract`
-        : s.forSale
-          ? "None under contract"
-          : "Nothing listed right now",
+      note:
+        !s.forSale && (activeOnly || !s.underContract)
+          ? "Nothing listed right now"
+          : activeOnly
+            ? null
+            : s.underContract
+              ? `Plus ${s.underContract} under contract`
+              : "None under contract",
     },
     listPrice: {
       label: "Median list price",
@@ -121,7 +133,9 @@ export function MarketSnapshot({ stats, rentalsHref }: { stats: AreaStats; renta
         ),
     },
   };
-  const tiles = snapshotTiles(s).map((key) => all[key]);
+  const tiles = snapshotTiles(s)
+    .filter((key) => !activeOnly || key !== "sales")
+    .map((key) => all[key]);
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
