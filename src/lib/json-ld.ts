@@ -35,8 +35,8 @@ export type FirmSettings = {
   email: string;
   hours: string | null;
   brokerLicense: string | null;
-  /** `slug` is the broker's agent page (/agents/<slug>). */
-  broker: { name: string; slug: string };
+  /** `slug` is the broker's agent page (/agents/<slug>); `cell` is only ever an attribution line. */
+  broker: { name: string; slug: string; cell?: string | null };
   market: { stateName: string };
 };
 
@@ -440,11 +440,28 @@ export function organizationJsonLd(
   };
 }
 
+/**
+ * The number a Person node gives. The broker's cell is only ever an attribution line, never a
+ * contact point in the schema, so the broker's Person (the broker's page, or any profile that
+ * carries the broker's cell) gives the office line, as the firm node does. Other agents keep
+ * their own number, and one with none gives none.
+ */
+function personTelephone(
+  agent: Pick<AgentProfile, "slug" | "phone">,
+  settings: Pick<FirmSettings, "phone" | "broker">,
+): string | null {
+  const { broker } = settings;
+  const brokerCell =
+    !!agent.phone && !!broker.cell && telHref(agent.phone) === telHref(broker.cell);
+  return agent.slug === broker.slug || brokerCell ? settings.phone : agent.phone;
+}
+
 export function agentJsonLd(
   agent: AgentProfile,
   baseUrl: string,
-  settings: Pick<FirmSettings, "name"> = site,
+  settings: Pick<FirmSettings, "name" | "phone" | "broker"> = site,
 ): PersonJsonLd {
+  const telephone = personTelephone(agent, settings);
   return {
     "@context": "https://schema.org",
     "@type": "Person",
@@ -452,7 +469,7 @@ export function agentJsonLd(
     name: agent.name,
     url: absolute(baseUrl, `/agents/${agent.slug}`),
     ...(agent.title ? { jobTitle: agent.title } : {}),
-    ...(agent.phone ? { telephone: intlDashed(agent.phone) } : {}),
+    ...(telephone ? { telephone: intlDashed(telephone) } : {}),
     email: agent.email,
     ...(agent.photoUrl ? { image: absolute(baseUrl, agent.photoUrl) } : {}),
     ...(agent.licenseNumber

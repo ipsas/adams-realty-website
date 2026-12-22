@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { ListingViewRow } from "./views";
 
 vi.mock("@/db", () => ({ db: {} }));
-const { isBotUserAgent, parseViewRange, trafficOfficeLabel } = await import("./views");
+const { parseViewRange, trafficOfficeLabel } = await import("./views");
 
 const now = new Date("2026-09-28T16:00:00Z"); // noon in Georgia
 
@@ -28,17 +28,6 @@ describe("parseViewRange", () => {
 
   it("caps a range at 366 days, both ends included", () => {
     expect(parseViewRange({ from: "2020-01-01", to: "2026-09-28" }, now).from).toBe("2025-09-28");
-  });
-});
-
-describe("isBotUserAgent", () => {
-  it("skips crawlers and HTTP libraries, counts browsers", () => {
-    expect(isBotUserAgent("Mozilla/5.0 (compatible; Googlebot/2.1)")).toBe(true);
-    expect(isBotUserAgent("python-requests/2.32")).toBe(true);
-    expect(isBotUserAgent(null)).toBe(true);
-    expect(isBotUserAgent("Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15 Safari/605.1.15")).toBe(
-      false,
-    );
   });
 });
 

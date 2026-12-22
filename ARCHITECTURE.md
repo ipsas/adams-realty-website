@@ -477,7 +477,39 @@ contact, agent, listing report, valuation, sign-up, saved searches):
   an earlier lead from that email or signed-in account that staff moved to contacted,
   qualified or closed). Nothing the sender controls alone counts: not an account under the
   typed email (agents' emails are public), not being signed in (sign-up checks no email),
-  not an earlier lead nobody has answered.
+  not an earlier lead nobody has answered. The same exemption covers the sales-pitch filter
+  (`isSolicitationPitch`, reason `pitch`): web-design, agency and other cold pitches, told by
+  what a message does rather than its trade's words. It reads in layers: quoted text is set
+  aside (someone forwarding a pitch isn't making one); a message about a property or a move
+  (a house, a lot, a showing, a budget, pre-approval, an address) or from an agent asking to
+  join is a lead whatever else it says, unless it is a vendor pitch to the office as a
+  business (aimed at brokerages or "your agents", in a seller's voice, with a close such as a
+  free trial or a monthly price). Otherwise it is a pitch on explicit signals
+  (`pitchSignals`, each a group of phrases counted once: `vendor`, `service`, `critique`,
+  `fix`, `work`, `ask`, `results`, `price`; the price never a home's, a rent or an HOA's) when
+  two of them, one an offer (`work`, `ask`, `results`, `price`), or a critique with a fix
+  appear; or when it talks about the office's web presence in a seller's voice ("I'd love to
+  help", "we build", "my agency"; never a question such as "could we offer…?"). A buyer who
+  works in web design, a seller asking about Facebook ads and a landing page, "your site
+  isn't responsive on my phone, how do I fix this?" and a message reporting a pitch ("is that
+  you? seems like a scam") stay leads. Missing a pitch costs an email; flagging a lead costs
+  a customer, so the filter errs toward leads.
+- Cloudflare Turnstile on the lead forms (`ContactForm`, `ValuationForm`), only while both
+  `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` are set; otherwise nothing loads
+  and nothing is checked. `useTurnstile()`/`<TurnstileSlot />`
+  (`src/components/ui/turnstile.tsx`) render an invisible widget in a zero-sized slot once the
+  form nears the screen or is touched. The form's action adds the token (so the button already
+  says "Sending…" and can't send twice), waiting at most 3 s for one on its way, then sends
+  without; each token goes with one send, and one older than 4.5 minutes (Cloudflare's limit
+  is 5) is swapped for a fresh one. `submitInquiry` checks it with siteverify
+  (`src/lib/turnstile.ts`: 3.5 s in all, the client IP, one retry with an idempotency key after
+  a dropped connection or a 5xx). A token Cloudflare refused flags the lead `turnstile-failed`
+  for every sender, like the honeypot and timer; a missing one (`turnstile-missing`: a blocked
+  script, or a robot posting the form) or one Cloudflare couldn't confirm (`turnstile-error`:
+  down, slow, or our secret wrong) only said the check couldn't run, so known customers are
+  spared it. `next.config.ts` builds the site key in only when the build has the secret too,
+  and always inlines it, so the server checks exactly when the browser was built to send a
+  token.
 - A suspect lead is stored with status `spam`, its reasons in `metadata.spam`, unassigned
   (the agent it would have gone to in `metadata.routedAgentId`) and never emailed; the
   sender sees the usual thank-you. It sits in Dashboard → Leads → Spam (with a count),
@@ -615,8 +647,13 @@ contact, agent, listing report, valuation, sign-up, saved searches):
   `tel:` link to the firm needs the attribute; without it the tap counts as `inline`. The
   dashboard and other organizations' numbers aren't counted. It sends a GA4 event if the page has `gtag`
   (none is installed), else posts to `/api/telemetry/tel-click`, which accepts exactly those
-  three words from our own pages and writes one `{"event":"tel_click",…}` log line. Nothing is
-  stored, and there is no IP address, page address, listing or phone number in it. The privacy
+  three words from our own pages and writes one `{"event":"tel_click",…}` log line, with no IP
+  address, page address, listing or phone number in it. Robots (`isBotUserAgent`,
+  src/lib/bot-user-agent.ts: crawlers, HTTP libraries, headless and automated browsers, no user
+  agent) and taps past 15 a minute or 60 an hour from one address get the same 204 with nothing
+  logged; that count (`withinBurst`, src/lib/burst-limit.ts) is the only thing stored, the
+  address in `rate_limits` (pruned after two days), and fails open. Listing views skip the
+  same robots, and views past 60 a minute or 600 an hour from one address. The privacy
   policy describes it ("Phone number taps"): keep the two in step.
 - **Caching:** listing-derived data that only changes with the listings (home page stats,
   featured homes, area guide stats, the corridor's totals, the facet pages' counts, the footer's

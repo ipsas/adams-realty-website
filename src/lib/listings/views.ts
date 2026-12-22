@@ -14,16 +14,9 @@ export function trafficOfficeLabel(r: ListingViewRow): string {
 /**
  * Listing page views, kept so traffic statistics can be shared with Georgia
  * MLS on request (IDX agreement, Exhibit A §9). One counter per listing per
- * market-calendar day.
+ * market-calendar day. Robots' page loads aren't views (`isBotUserAgent`,
+ * src/lib/bot-user-agent.ts).
  */
-
-/** Crawlers, link previewers and HTTP libraries: their page loads aren't views. */
-const BOT_UA =
-  /bot|crawl|spider|slurp|preview|facebookexternalhit|embedly|lighthouse|python|curl|wget|httpclient|okhttp|node-fetch|axios|go-http-client|java\//i;
-
-export function isBotUserAgent(ua: string | null | undefined): boolean {
-  return !ua || BOT_UA.test(ua);
-}
 
 /** Adds one view of `listingId` on the market's current day. */
 export async function recordListingView(

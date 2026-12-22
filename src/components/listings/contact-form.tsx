@@ -5,6 +5,7 @@ import { startTransition, useActionState, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, FormMessage, Input, Select, Textarea } from "@/components/ui/form";
 import { Honeypot, useFormTimer } from "@/components/ui/spam-guard";
+import { TurnstileSlot, useTurnstile } from "@/components/ui/turnstile";
 import { site } from "@/config/site";
 import { cn } from "@/lib/cn";
 import { catchSendFailure } from "@/lib/leads/send";
@@ -52,13 +53,20 @@ export function ContactForm({
   today?: string;
 }) {
   const [mode, setMode] = useState<"tour" | "question">(allowTour ? "tour" : "question");
-  const [state, action, pending] = useActionState<InquiryState, FormData>(sendInquiry, {
-    ok: false,
-  });
+  const stamp = useFormTimer();
+  const [turnstileRef, stampTurnstile] = useTurnstile();
+  const [state, action, pending] = useActionState<InquiryState, FormData>(
+    // The tokens go on inside the action, so the button says "Sending…" (and can't send twice)
+    // while one still on its way arrives.
+    async (previous, data) => {
+      await Promise.all([stamp(data), stampTurnstile(data)]);
+      return sendInquiry(previous, data);
+    },
+    { ok: false },
+  );
   const days = useMemo(() => (today ? upcomingDaysFrom(today, 7) : upcomingDays(7)), [today]);
   const [day, setDay] = useState(days[0]);
   const [tourType, setTourType] = useState<"in_person" | "video">("in_person");
-  const stamp = useFormTimer();
 
   if (state.ok) {
     return (
@@ -76,11 +84,11 @@ export function ContactForm({
   return (
     <form
       // Sent from onSubmit, not <form action>, so React doesn't reset what was typed. The
-      // browser checks the fields first; the timer token is usually in hand already.
-      onSubmit={async (e) => {
+      // browser checks the fields first; the timer and Turnstile tokens are usually in hand.
+      onSubmit={(e) => {
         e.preventDefault();
-        const stamped = await stamp(new FormData(e.currentTarget));
-        startTransition(() => action(stamped));
+        const data = new FormData(e.currentTarget);
+        startTransition(() => action(data));
       }}
       className="space-y-4"
     >
@@ -89,6 +97,7 @@ export function ContactForm({
       {listingId && <input type="hidden" name="listingId" value={listingId} />}
       {agentId && <input type="hidden" name="agentId" value={agentId} />}
       <Honeypot />
+      <TurnstileSlot ref={turnstileRef} />
 
       {allowTour && (
         <div role="tablist" className="grid grid-cols-2 gap-1 rounded-xl bg-sunken p-1">

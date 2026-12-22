@@ -15,10 +15,12 @@ import {
   formSignals,
   HONEYPOT_FIELD,
   isSeoPitch,
+  isSolicitationPitch,
   MIN_FILL_MS,
   type SpamReason,
 } from "@/lib/spam";
 import { zonedDateTime } from "@/lib/time";
+import { TURNSTILE_FIELD, type TurnstileConfig, verifyTurnstile } from "@/lib/turnstile";
 import { leadEmailInput, sendNewLeadEmails } from "./notify";
 
 /**
@@ -34,9 +36,11 @@ import { leadEmailInput, sendNewLeadEmails } from "./notify";
  *
  * Spam (src/lib/spam.ts): over a submission limit, the sender is told to wait
  * and nothing is stored. Suspected spam (the honeypot, sent too fast or not
- * from the page, on a timer token that already carried several leads, an SEO
- * pitch from a non-customer) is stored with status `spam` and its reasons in
- * `metadata.spam`, unassigned (the agent it would
+ * from the page, on a timer token that already carried several leads, a
+ * Turnstile token Cloudflare refused; from a non-customer, also a Turnstile
+ * token that is missing or couldn't be checked, and an SEO, web-design or
+ * other sales pitch) is stored with status
+ * `spam` and its reasons in `metadata.spam`, unassigned (the agent it would
  * have gone to is kept in `metadata.routedAgentId`), and never emailed. The
  * sender sees the usual thank-you, so robots learn nothing.
  *
@@ -100,6 +104,11 @@ export type SubmitDeps = {
   production?: boolean;
   now?: Date;
   /**
+   * Cloudflare Turnstile (src/lib/turnstile.ts), when both its keys are set: the form's
+   * token is checked with Cloudflare. Omitted or null, there is no check.
+   */
+  turnstile?: TurnstileConfig | null;
+  /**
    * Runs the emails later: the server action passes `afterResponse`
    * (./deliver.ts), so they finish after the response. Omitted (tests), they
    * are sent before `submitInquiry` returns.
@@ -135,6 +144,12 @@ export async function submitInquiry(
       message: `You've sent several messages in a row. Please try again in ${retryPhrase(limited.retryAfter)}, or call us at ${site.phone}.`,
     };
   }
+
+  // Asked now, read with the other signals below, so Cloudflare's answer overlaps the lookups.
+  // Never rejects: an error or a slow answer is itself the signal.
+  const human = deps.turnstile
+    ? verifyTurnstile(raw[TURNSTILE_FIELD], ctx.ip, deps.turnstile)
+    : Promise.resolve(null);
 
   // A listing problem report (/listing-corrections) goes to the office's
   // corrections contact, never to an agent, and is never a tour.
@@ -173,8 +188,18 @@ export async function submitInquiry(
     minMs: MIN_FILL_MS.message,
   });
   if (token && !(await countLeadToken(db, token.id, now))) spam.push("reused-timer");
-  if (isSeoPitch(message) && !(await isKnownCustomer(db, d.email, ctx.userId)))
-    spam.push("seo-pitch");
+  // A token Cloudflare refused holds for every sender, like the honeypot and timer. A missing
+  // or unchecked one only says the check couldn't run (a blocked script, a network or
+  // Cloudflare outage), so, like the content filters, it spares people the office has worked
+  // with.
+  const turnstile = await human;
+  if (turnstile === "turnstile-failed") spam.push(turnstile);
+  const unlessKnown: SpamReason[] =
+    turnstile && turnstile !== "turnstile-failed" ? [turnstile] : [];
+  if (isSeoPitch(message)) unlessKnown.push("seo-pitch");
+  if (isSolicitationPitch(message)) unlessKnown.push("pitch");
+  if (unlessKnown.length && !(await isKnownCustomer(db, d.email, ctx.userId)))
+    spam.push(...unlessKnown);
   const suspected = spam.length > 0;
 
   const [row] = await db

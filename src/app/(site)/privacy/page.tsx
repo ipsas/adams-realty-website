@@ -15,13 +15,21 @@
  * - Listing data routes (proxy.ts): client IP counted in Postgres `rate_limits`
  *   (anti-scraping, required by the Georgia MLS IDX agreement), pruned after
  *   two days. Listing page views: a count per listing per day, nothing about
- *   the visitor (listing_views).
+ *   the visitor (listing_views); robots' views aren't counted, nor views past a
+ *   burst from one address (that IP counted in `rate_limits`, pruned after two
+ *   days; src/server/actions/views.ts).
  * - Email: Resend (src/lib/email.ts); alerts have one-click unsubscribe.
  * - Map tiles: OpenFreeMap unless NEXT_PUBLIC_MAP_STYLE_URL (or, for dark mode,
  *   NEXT_PUBLIC_MAP_STYLE_DARK_URL) points elsewhere.
  * - Phone taps: src/lib/telemetry/tel-click.ts — three fixed words (kind of page, position
  *   of the link, google/bing/ai/direct) in one server log line; sessionStorage holds the
  *   third for the tab. If GA4's gtag is ever added to the site the taps go there instead.
+ *   Robots' taps and bursts from one address aren't logged (that IP counted in
+ *   `rate_limits`, pruned after two days; src/app/api/telemetry/tel-click/route.ts).
+ * - Cloudflare Turnstile (src/lib/turnstile.ts): OFF unless NEXT_PUBLIC_TURNSTILE_SITE_KEY
+ *   and TURNSTILE_SECRET_KEY are both set. When on, Cloudflare's script runs on the lead
+ *   forms and the server sends Cloudflare the form's token and the sender's IP address. The
+ *   policy below doesn't mention it yet: have counsel add it before setting the keys.
  * - No third-party analytics, advertising cookies or trackers. If any are added, GA4
  *   included, update the Cookies and sharing sections (and LAST_UPDATED) first.
  *

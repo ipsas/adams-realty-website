@@ -5,7 +5,10 @@ import { describe, expect, it, vi } from "vitest";
 // after the thank-you instead of being cut off when the function ends.
 
 const h = vi.hoisted(() => ({
-  deps: null as null | { defer?: (task: () => Promise<unknown>) => void },
+  deps: null as null | {
+    defer?: (task: () => Promise<unknown>) => void;
+    turnstile?: { secret: string } | null;
+  },
   scheduled: [] as Array<{ label: string; task: () => Promise<unknown> }>,
 }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ "user-agent": "UA" }) }));
@@ -32,5 +35,11 @@ describe("createInquiry", () => {
     expect(h.scheduled).toHaveLength(1);
     expect(h.scheduled[0].label).toBe("inquiry emails");
     await expect(h.scheduled[0].task()).resolves.toBe("sent");
+  });
+
+  it("checks no Turnstile token while its keys aren't both set", async () => {
+    expect(process.env.TURNSTILE_SECRET_KEY).toBeUndefined();
+    await createInquiry({ ok: false }, new FormData());
+    expect(h.deps?.turnstile).toBeNull();
   });
 });

@@ -575,7 +575,7 @@ describe("agentJsonLd", () => {
     expect(json.url).toBe(`${base}/agents/andrea-anderegg`);
     expect(json.name).toBe("Andrea Anderegg");
     expect(json.jobTitle).toBe("Broker");
-    expect(json.telephone).toBe("+1-850-572-3287");
+    expect(json.telephone).toBe("+1-706-246-0053");
     expect(json.email).toBe(andrea.email);
     expect(json.image).toBe(`${base}/team/andrea-anderegg.webp`);
     expect(json.worksFor).toEqual({
@@ -591,7 +591,8 @@ describe("agentJsonLd", () => {
   });
 
   it("omits missing title, phone and photo but keeps the email", () => {
-    const json = agentJsonLd({ ...andrea, title: null, phone: null, photoUrl: null }, base);
+    const agent = { ...andrea, slug: "emily-cooper", name: "Emily Cooper" };
+    const json = agentJsonLd({ ...agent, title: null, phone: null, photoUrl: null }, base);
     expect("jobTitle" in json).toBe(false);
     expect("telephone" in json).toBe(false);
     expect("image" in json).toBe(false);
@@ -601,6 +602,69 @@ describe("agentJsonLd", () => {
 
   it("emits the office phone for agents who take calls at the office", () => {
     expect(agentJsonLd({ ...andrea, phone: site.phone }, base).telephone).toBe("+1-706-246-0053");
+    const emily = { ...andrea, slug: "emily-cooper", name: "Emily Cooper", phone: site.phone };
+    expect(agentJsonLd(emily, base).telephone).toBe("+1-706-246-0053");
+  });
+
+  describe("the broker's Person", () => {
+    // Her cell is only ever an attribution line (on her page and the firm's own listings):
+    // the schema gives the office line, the one the firm node gives.
+    const office = organizationJsonLd(base).telephone;
+
+    it("gives the office line, not the broker's cell, whatever her profile holds", () => {
+      expect(site.broker.slug).toBe(andrea.slug);
+      for (const phone of [site.broker.cell, "(850) 572-3287", "850.572.3287", null]) {
+        const json = agentJsonLd({ ...andrea, phone }, base);
+        expect(json.telephone).toBe("+1-706-246-0053");
+        expect(json.telephone).toBe(office);
+      }
+    });
+
+    it("leaves the cell out of every ld+json block on her page", () => {
+      // /agents/andrea-anderegg: the firm (root layout), her Person and the breadcrumbs.
+      const blocks = [
+        organizationJsonLd(base),
+        agentJsonLd(andrea, base),
+        breadcrumbJsonLd(
+          [
+            { name: AGENTS_PAGE_TITLE, path: "/agents" },
+            { name: andrea.name, path: `/agents/${andrea.slug}` },
+          ],
+          base,
+        ),
+      ].map(serializeJsonLd);
+      for (const html of blocks) {
+        expect(html.replace(/\D/g, "")).not.toContain("8505723287");
+        expect(html).not.toMatch(/850\D{0,3}572\D{0,3}3287/);
+      }
+    });
+
+    it("is the broker by her page, or by a profile that carries her cell", () => {
+      const elsewhere = { ...andrea, slug: "andrea-a" };
+      expect(agentJsonLd(elsewhere, base).telephone).toBe("+1-706-246-0053");
+    });
+
+    it("leaves other agents' own numbers alone", () => {
+      const avery = { ...andrea, slug: "avery-mcgarity", name: "Avery McGarity" };
+      expect(agentJsonLd({ ...avery, phone: "(706) 555-0142" }, base).telephone).toBe(
+        "+1-706-555-0142",
+      );
+    });
+
+    it("follows the settings it is given", () => {
+      const settings = {
+        name: "Firm",
+        phone: "(404) 555-0100",
+        broker: { name: "B", slug: "b-broker", cell: "(404) 555-0199" },
+      };
+      expect(agentJsonLd({ ...andrea, slug: "b-broker" }, base, settings).telephone).toBe(
+        "+1-404-555-0100",
+      );
+      // Andrea isn't this firm's broker, and her number isn't its broker's cell.
+      expect(agentJsonLd(andrea, base, settings).telephone).toBe("+1-850-572-3287");
+      const noCell = { ...settings, broker: { name: "B", slug: "b-broker" } };
+      expect(agentJsonLd(andrea, base, noCell).telephone).toBe("+1-850-572-3287");
+    });
   });
 });
 

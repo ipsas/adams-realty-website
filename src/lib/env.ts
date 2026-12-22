@@ -122,6 +122,12 @@ export const makeSchema = (strict: boolean, e: Record<string, string | undefined
      */
     PREVIEW_PASSWORD: optional,
     /**
+     * Cloudflare Turnstile's secret key (src/lib/turnstile.ts). The lead forms' invisible check
+     * runs only while it and NEXT_PUBLIC_TURNSTILE_SITE_KEY are both set; either unset, nothing
+     * loads and nothing is checked.
+     */
+    TURNSTILE_SECRET_KEY: optional,
+    /**
      * Bearer token for the Georgia MLS feed (Bridge RESO Web API). The provider reads it
      * through the source's credentialsEnvPrefix ("MLS_GAMLS"); unset, the sync skips the feed.
      */

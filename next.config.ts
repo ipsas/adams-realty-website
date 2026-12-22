@@ -29,7 +29,19 @@ const nextConfig: NextConfig = {
    * Inlined into the bundle at build time: the Georgia MLS disclaimer's "Last updated" falls
    * back to it before the feed's first successful sync (src/lib/mls-copyright.ts).
    */
-  env: { BUILD_TIME: new Date().toISOString() },
+  env: {
+    BUILD_TIME: new Date().toISOString(),
+    /**
+     * Cloudflare Turnstile's site key (src/lib/turnstile.ts), built in only when the build has
+     * the secret too, so the forms never run a check the server can't verify; otherwise "".
+     * Always inlined: Next inlines a NEXT_PUBLIC_ variable only when the build has it, so the
+     * server would otherwise read it at run time and could expect tokens the browser was never
+     * built to send.
+     */
+    NEXT_PUBLIC_TURNSTILE_SITE_KEY: process.env.TURNSTILE_SECRET_KEY?.trim()
+      ? (process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "")
+      : "",
+  },
   /**
    * Listing photos from Georgia MLS and from links agents paste can be on any host, and
    * arrive full size, so any http(s) host may be resized (src/lib/photos.ts decides which

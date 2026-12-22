@@ -321,7 +321,11 @@ Keep these when editing the files that hold them:
   async `stamp` (field `formToken`, the signed token from `GET /api/form-token` fetched
   when the hook mounts; `src/lib/form-token.ts`); sign-up sends both as the `x-form-hp` /
   `x-form-token` headers. A form that moves into a sheet keeps the timer on something
-  that mounts with the page.
+  that mounts with the page. The two lead forms (`ContactForm`, `ValuationForm`) also render
+  `<TurnstileSlot />` after the honeypot (zero-sized, out of the layout, and nothing at all
+  without `NEXT_PUBLIC_TURNSTILE_SITE_KEY`) and pass their FormData through
+  `useTurnstile()`'s `stamp` inside their `useActionState` action, so `pending` covers the
+  wait for a token (field `cf-turnstile-response`; `src/components/ui/turnstile.tsx`).
 - The 429 page (`src/lib/busy-page.ts`): `data-testid="busy-retry"` (short pauses only),
   `"busy-sign-in"` (long pauses, signed out), `"busy-back"` and `"busy-phone"`.
 - Lead follow-up (site review #3, #9): `needs-attention.tsx` (`NeedsAttention`,
