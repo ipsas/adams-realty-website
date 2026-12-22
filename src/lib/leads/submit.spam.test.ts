@@ -96,7 +96,12 @@ const submit = (raw: Record<string, string>, turnstile?: TurnstileConfig | null)
 
 const stored = () => {
   expect(inserted).toHaveLength(1);
-  return inserted[0] as { status: string; agentId: unknown; metadata: Record<string, string> };
+  return inserted[0] as {
+    status: string;
+    agentId: unknown;
+    message: string | null;
+    metadata: Record<string, string>;
+  };
 };
 
 beforeEach(() => {
@@ -242,5 +247,49 @@ describe("submitInquiry and sales pitches", () => {
     );
     expect(res.spam).toEqual([]);
     expect(stored().status).toBe("new");
+  });
+});
+
+describe("submitInquiry and pitches sent through the /sell valuation form", () => {
+  const ADDRESS = "12 QA Test Ln, Gainesville, GA 30501";
+  // What the form posts: the address is required, the timing select always has a value.
+  const valuation = (notes: string) =>
+    form({
+      type: "valuation",
+      source: "sell",
+      address: ADDRESS,
+      message: "Timing: just curious",
+      notes,
+    });
+  const storedMessage = () => stored().message ?? "";
+
+  it.each([
+    "Hi, I'm a web designer and I'd like to offer my services to redesign your site. Let me know if you want to see samples.",
+    "Hello, we noticed your website could use a redesign. Our agency builds websites for realtors. Interested in a quote?",
+  ])("keeps a pitch in the notes as spam despite the address line: %s", async (notes) => {
+    const real = await submit(valuation(""));
+    inserted = [];
+    h.emailed = [];
+    const res = await submit(valuation(notes));
+    expect(res).toMatchObject({ ok: true, spam: ["pitch"] });
+    expect(res.message).toBe(real.message);
+    expect(stored()).toMatchObject({ status: "spam", agentId: null });
+    expect(stored().metadata.spam).toBe("pitch");
+    expect(storedMessage()).toContain(notes);
+    expect(storedMessage()).toContain(`Property address: ${ADDRESS}`);
+    expect(h.emailed).toHaveLength(0);
+  });
+
+  it.each([
+    "We're thinking of selling next spring and would like to know what our home is worth.",
+    "",
+  ])("stores a seller's request as new and emails it (notes: %j)", async (notes) => {
+    const res = await submit(valuation(notes));
+    expect(res).toMatchObject({ ok: true, spam: [] });
+    expect(stored().status).toBe("new");
+    expect(stored().metadata.spam).toBeUndefined();
+    expect(storedMessage()).toContain(`Property address: ${ADDRESS}`);
+    if (notes) expect(storedMessage()).toContain(notes);
+    expect(h.emailed).toHaveLength(1);
   });
 });

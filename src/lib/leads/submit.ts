@@ -175,10 +175,12 @@ export async function submitInquiry(
 
   const tourAt =
     d.type === "tour" && d.tourDate && d.tourTime ? zonedDateTime(d.tourDate, d.tourTime) : null;
+  // What the visitor wrote, without the address line added below. The sales-pitch filter reads
+  // only this: to it, the line's "Property" label and a street address mark a lead, which would
+  // spare every valuation.
+  const typed = [d.message, d.notes].filter(Boolean).join("\n\n") || null;
   const message =
-    [d.message, d.notes, d.address && `Property address: ${d.address}`]
-      .filter(Boolean)
-      .join("\n\n") || null;
+    [typed, d.address && `Property address: ${d.address}`].filter(Boolean).join("\n\n") || null;
 
   const now = deps.now ?? new Date();
   const token = readFormToken(raw[FORM_TOKEN_FIELD], formTokenSecret(), now.getTime());
@@ -197,7 +199,7 @@ export async function submitInquiry(
   const unlessKnown: SpamReason[] =
     turnstile && turnstile !== "turnstile-failed" ? [turnstile] : [];
   if (isSeoPitch(message)) unlessKnown.push("seo-pitch");
-  if (isSolicitationPitch(message)) unlessKnown.push("pitch");
+  if (isSolicitationPitch(typed)) unlessKnown.push("pitch");
   if (unlessKnown.length && !(await isKnownCustomer(db, d.email, ctx.userId)))
     spam.push(...unlessKnown);
   const suspected = spam.length > 0;
@@ -242,7 +244,7 @@ export async function submitInquiry(
           email: d.email,
           phone: d.phone ?? null,
           // Their own words; the valuation address gets its own row.
-          message: [d.message, d.notes].filter(Boolean).join("\n\n") || null,
+          message: typed,
           propertyAddress: d.address,
           tourAt,
           tourType: d.type === "tour" ? (d.tourType ?? "in_person") : null,

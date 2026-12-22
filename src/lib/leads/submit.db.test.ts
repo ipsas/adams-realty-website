@@ -146,7 +146,7 @@ describe("submitInquiry", () => {
   it("flags an SEO pitch from a stranger, but not the same words from someone the office works with", async () => {
     const stranger = await submitInquiry(form({ message: PITCH }), ctx(), deps());
     expect((await row(stranger.id!)).status).toBe("spam");
-    expect((await row(stranger.id!)).metadata.spam).toBe("seo-pitch");
+    expect((await row(stranger.id!)).metadata.spam).toBe("seo-pitch,pitch");
     expect(sent).toEqual([]);
 
     // An earlier lead from this email that an agent has contacted.
@@ -187,7 +187,7 @@ describe("submitInquiry", () => {
       ctx(),
       deps(),
     );
-    expect(await flagged(asAgent.id!)).toBe("seo-pitch");
+    expect(await flagged(asAgent.id!)).toBe("seo-pitch,pitch");
 
     // Signed in to a brand-new account (sign-up checks no email).
     await db.insert(users).values({ id: "u-new", name: "Growth", email: "growth@example.com" });
@@ -196,7 +196,7 @@ describe("submitInquiry", () => {
       ctx({ userId: "u-new" }),
       deps(),
     );
-    expect(await flagged(signedIn.id!)).toBe("seo-pitch");
+    expect(await flagged(signedIn.id!)).toBe("seo-pitch,pitch");
 
     // A harmless first note nobody has answered yet, then the pitch.
     await submitInquiry(form({ email: "warmup@example.com" }), ctx(), deps());
@@ -206,7 +206,7 @@ describe("submitInquiry", () => {
       ctx(),
       deps(),
     );
-    expect(await flagged(second.id!)).toBe("seo-pitch");
+    expect(await flagged(second.id!)).toBe("seo-pitch,pitch");
     expect(sent).toEqual([]);
   });
 

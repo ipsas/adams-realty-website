@@ -544,7 +544,7 @@ export function limitsSpamSuite(test: typeof baseTest, { phone }: { phone: boole
       await expect(page.getByText(/Thanks/).first()).toBeVisible();
       const pitch = await latestLead(spammer);
       expect(pitch.status).toBe("spam");
-      expect(pitch.metadata.spam).toBe("seo-pitch");
+      expect(pitch.metadata.spam).toBe("seo-pitch,pitch");
 
       const person = `person-${Date.now()}@example.com`;
       await gotoHydrated(page, "/contact", "#c-name");
